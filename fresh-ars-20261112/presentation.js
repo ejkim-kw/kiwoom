@@ -71,7 +71,7 @@
     app.addEventListener('pointerdown', event => {
       suppressClickIn = null;
       if (event.pointerType !== 'mouse' || event.button !== 0) return;
-      const strip = event.target.closest('.recent-items, .popular-menu-items');
+      const strip = event.target.closest('.recent-items, .popular-menu-items, .search-chips');
       if (!strip || strip.scrollWidth <= strip.clientWidth) return;
       drag = {strip, pointerId:event.pointerId, x:event.clientX, scrollLeft:strip.scrollLeft};
     });
@@ -218,7 +218,7 @@
       if (main) contentSize.observe(main);
     }
     if (!main) {
-      root.classList.remove('more-service-content');
+      root.classList.remove('more-service-content', 'more-entry-contact');
       return;
     }
     const dock = main.querySelector('.search-dock');
@@ -244,12 +244,17 @@
     let last = content.lastElementChild;
     while (last && !last.getClientRects().length) last = last.previousElementSibling;
     const contentEnd = last?.getBoundingClientRect().bottom ?? visibleTop;
-    const more = !screen.inert && !sheet.open && bottom > visibleTop + 28 && contentEnd > bottom + 1;
+    const contact = app.querySelector('.entry-contact > button');
+    const contactEnd = contact?.getBoundingClientRect().bottom ?? visibleBottom;
+    const canShowFog = !screen.inert && !sheet.open;
+    const more = canShowFog && bottom > visibleTop + 28 && contentEnd > bottom + 1;
+    const moreContact = canShowFog && visibleBottom > visibleTop + 28 && contactEnd > visibleBottom + 1;
     root.classList.toggle('more-service-content', more);
-    if (more) {
-      const anchor = desktop.matches ? display.getBoundingClientRect().bottom : window.innerHeight;
-      display.style.setProperty('--fog-bottom', `${Math.max(0, anchor - bottom)}px`);
-    }
+    root.classList.toggle('more-entry-contact', moreContact);
+    if (!more && !moreContact) return;
+    const anchor = desktop.matches ? display.getBoundingClientRect().bottom : window.innerHeight;
+    if (more) display.style.setProperty('--fog-bottom', `${Math.max(0, anchor - bottom)}px`);
+    if (moreContact) display.style.setProperty('--entry-fog-bottom', `${Math.max(0, anchor - visibleBottom)}px`);
   }
   const authRow = '#phone-form [data-phone-step], #account-form .account-password-field, #account-form .account-choice';
   function alignAuthField(control, animate) {

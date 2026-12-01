@@ -18,24 +18,24 @@ html { background: var(--canvas); }
 .launch-screen img { display: block; width: min(82%, 310px); height: auto; }
 .app-shell { width: 100%; max-width: none; margin: 0; min-height: 100vh; min-height: 100dvh; box-shadow: none; }
 .topbar { height: auto; min-height: 68px; padding-top: max(8px, env(safe-area-inset-top)); }
-.more-service-content:not(.sheet-open):not(:has(dialog[open], .launch-screen:not([hidden]), .demo-console:popover-open)) .device-display::after {
+.more-service-content:not(.sheet-open):not(:has(dialog[open], .launch-screen:not([hidden]), .demo-console:popover-open)) .device-display::after,
+.more-entry-contact:not(.sheet-open):not(:has(dialog[open], .launch-screen:not([hidden]), .demo-console:popover-open)) .device-display:has(> .service-viewport:not([hidden]))::before {
   content: "";
 }
-.device-display::after {
+.device-display::after, .device-display::before {
   position: fixed;
   pointer-events: none;
-  z-index: 14;
   inset-inline: 0;
-  bottom: var(--fog-bottom, 0px);
   height: 28px;
   background: linear-gradient(to bottom, transparent, var(--fog-surface, var(--surface)));
 }
-.device-display:has(.home-screen) {
-  --fog-surface: var(--home-canvas);
-}
+.device-display::after { z-index: 14; bottom: var(--fog-bottom, 0px); }
+.device-display::before { --fog-surface: var(--surface); z-index: 16; bottom: var(--entry-fog-bottom, 0px); }
+.device-display:has(.home-screen),
 .device-display:has(.detail-screen:not(.faq-screen)) {
-  --fog-surface: var(--detail-canvas);
+  --fog-surface: var(--page-canvas);
 }
+.device-display:has(.traffic-page) { --fog-surface: var(--surface); }
 .sticky-actions { max-width: none; }
 .logo-mark { width: 32px; height: 38px; }
 .consent-row { display: flex; align-items: center; gap: 8px; margin: 20px 0; }
@@ -78,7 +78,7 @@ html { background: var(--canvas); }
   initial-value: 25deg;
   inherits: false;
 }
-.search-box {
+.home-screen .search-box {
   --search-angle: 25deg;
   border: 1px solid transparent;
   background: linear-gradient(#fff, #fff) padding-box,
@@ -86,14 +86,14 @@ html { background: var(--canvas); }
   box-shadow: 0 3px 12px #8085e506;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .search-box { animation: search-border 18s linear infinite; }
+  .home-screen .search-box { animation: search-border 18s linear infinite; }
 }
 @keyframes search-border { to { --search-angle: 385deg; } }
 
 @container service (max-width: 360px) {
   .topbar { gap: 4px; padding-left: 16px; }
   .brand-word { display: none; }
-  .home-screen, .content, .hero { --gutter: 20px; }
+  .home-screen, .content, .hero, .entry-contact { --gutter: 20px; }
   .category-panel { padding: 10px 14px; }
   .situation { padding: 12px; gap: 10px; }
   .resident { gap: 6px; }
@@ -162,8 +162,9 @@ html { background: var(--canvas); }
     border-radius: var(--display-radius);
     background: var(--device-screen-bg);
   }
-  .device-display::after { position: absolute; }
-  .phone-device:has(.home-screen) { --device-screen-bg: var(--home-canvas); }
+  .device-display::after, .device-display::before { position: absolute; }
+  .device-display::before { height: calc(28px * var(--service-scale, 1)); }
+  .phone-device:has(.home-screen) { --device-screen-bg: var(--page-canvas); }
   .launch-screen:not([hidden]) { position: absolute; inset: var(--status-height) 0 var(--indicator-height); }
   .device-display:has(.launch-screen:not([hidden])) { --device-screen-bg: #fcfcfc; }
   .phone-device::before, .phone-device::after { content: ''; position: absolute; width: 3px; border-radius: 3px; background: linear-gradient(90deg, #272a31, #747984, #363941); }

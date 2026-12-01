@@ -119,7 +119,7 @@
 
   window.DigitalFormCatalog = [
     {
-      id: 'isa', title: 'ISA 서민형 증빙서류 제출', description: '서민형 가입 자격을 확인할 소득 증빙을 등록합니다.',
+      id: 'isa', title: 'ISA 서민형 증빙 서류 제출', description: '서민형 가입 자격을 확인할 소득 증빙을 등록합니다.',
       groups: [all('소득 증빙서류', [documentItem('isa-income', '소득확인증명서', '개인종합자산관리계좌 가입용 · 홈택스 발급',
         ['홈택스에서 ‘개인종합자산관리계좌 가입용’을 선택하고 프린터 출력용으로 발급해 주세요.',
           '총 2장을 모두 첨부해 주세요. 열람이나 미리보기 화면을 캡처한 자료는 접수할 수 없습니다.',
@@ -127,23 +127,23 @@
       allowMinor: true, minorGroups: [minorGroup]
     },
     {
-      id: 'leverage', title: '레버리지ETP 적격투자자 등록', description: '국내 레버리지ETP의 타사 거래 경험을 확인합니다.',
+      id: 'leverage', title: '레버리지 ETP 적격 투자자 등록', description: '국내 레버리지 ETP의 타사 거래 경험을 확인합니다.',
       groups: [all('거래 증빙서류', [tradingRecord])]
     },
     {
-      id: 'domestic-futures', title: '국내선물옵션 적격투자자 등록', description: '자격이나 거래 경험을 확인할 서류 한 종류를 선택해 주세요.',
+      id: 'domestic-futures', title: '국내 선물 옵션 적격 투자자 등록', description: '자격이나 거래 경험을 확인할 서류 한 종류를 선택해 주세요.',
       groups: [futuresProofs]
     },
     {
-      id: 'overseas-futures', title: '해외선물옵션 적격투자자 등록', description: '자격이나 거래 경험을 확인할 서류 한 종류를 선택해 주세요.',
+      id: 'overseas-futures', title: '해외 선물 옵션 적격 투자자 등록', description: '자격이나 거래 경험을 확인할 서류 한 종류를 선택해 주세요.',
       groups: [futuresProofs]
     },
     {
-      id: 'minor', title: '미성년자 업무처리 (대리인)', description: '미성년자와 법정대리인의 관계를 확인합니다.',
+      id: 'minor', title: '미성년자 업무 처리 (대리인)', description: '미성년자와 법정대리인의 관계를 확인합니다.',
       groups: [minorGroup], requiresMinorInfo: true
     },
     {
-      id: 'corporate', title: '법인계좌 업무처리 (대리인)', description: '법인을 대리할 자격을 확인할 증빙 한 종류를 준비해 주세요.',
+      id: 'corporate', title: '법인 계좌 업무 처리 (대리인)', description: '법인을 대리할 자격을 확인할 증빙 한 종류를 준비해 주세요.',
       groups: [{ title: '대리인 증빙 선택', chooseOne: true, documents: [
         documentItem('authorization', '법인대표자 위임장 및 법인인감증명서', '두 서류를 함께 첨부해 주세요.',
           ['위임할 업무를 적고 법인인감을 찍은 위임장과 법인인감증명서를 같은 항목에 첨부해 주세요.',
@@ -160,7 +160,7 @@
       ] }]
     },
     {
-      id: 'identity', title: '본인확인용 신분증 제출', description: '주민등록증이나 운전면허증 원본을 촬영해 주세요.',
+      id: 'identity', title: '본인 확인용 신분증 제출', description: '주민등록증이나 운전면허증 원본을 촬영해 주세요.',
       groups: [all('신분 확인', [documentItem('identity', '신분증', '실물 촬영',
         ['본인의 주민등록증 또는 운전면허증 원본을 직접 촬영해 주세요. 스캔 이미지나 화면 캡처는 접수할 수 없습니다.',
           '빛이 반사되지 않도록 놓고 이름, 얼굴 사진, 발급기관이 선명한지 확인해 주세요.'], true)])]
@@ -178,12 +178,12 @@
       ])]
     },
     {
-      id: 'professional', title: '개인전문투자자 증빙서류 제출', description: '소득, 전문자격, 자산 중 해당하는 기준을 선택해 주세요.',
+      id: 'professional', title: '개인 전문 투자자 증빙 서류 제출', description: '소득, 전문자격, 자산 중 해당하는 기준을 선택해 주세요.',
       groups: [
         all('신청인 확인', [documentItem('investor-id', '본인 신분증', '주민등록증 또는 운전면허증을 준비해 주세요.',
           ['신청인 본인의 주민등록증 또는 운전면허증을 준비해 주세요.'])]),
         conditional('투자경험 증빙', '투자경험을 별도 서류로 증빙합니다', [
-          documentItem('experience-balance', '개인전문투자자 증빙용 잔고증명서', '키움증권에서 투자경험 요건을 충족한 경우 이 증빙을 생략할 수 있습니다.',
+          documentItem('experience-balance', '개인 전문 투자자 증빙용 잔고증명서', '키움증권에서 투자경험 요건을 충족한 경우 이 증빙을 생략할 수 있습니다.',
             ['최근 5년 중 1년 이상 금융투자상품의 월말평균 잔고가 5천만원 이상임을 확인하는 증명서입니다.',
               '키움증권 거래만으로 투자경험 요건을 충족하면 별도 투자경험 증빙은 생략할 수 있습니다.']),
           documentItem('account-opening', '계좌개설확인서', '신청일이나 전일 기준으로 발급해 주세요.',
@@ -192,17 +192,17 @@
       ], variants: professionalVariants
     },
     {
-      id: 'overseas-leverage', title: '해외 레버리지ETP 적격투자자 등록', description: '해외 레버리지ETP의 타사 거래 경험을 확인합니다.',
+      id: 'overseas-leverage', title: '해외 레버리지 ETP 적격 투자자 등록', description: '해외 레버리지 ETP의 타사 거래 경험을 확인합니다.',
       groups: [all('거래 증빙서류', [tradingRecord])]
     },
     {
-      id: 'futures-deposit', title: '선물옵션 기본예탁금 전입', description: '기본예탁금 유형이 기재된 거래확인서를 준비해 주세요.',
+      id: 'futures-deposit', title: '선물 옵션 기본 예탁금 전입', description: '기본예탁금 유형이 기재된 거래확인서를 준비해 주세요.',
       groups: [all('기본예탁금 증빙', [documentItem('derivatives-confirmation', '파생상품 거래확인서', '기본예탁금 유형 표시',
         ['기본예탁금 유형을 확인할 수 있는 파생상품 거래확인서를 첨부해 주세요.',
           '발급 금융회사, 고객 성명과 발급일을 읽을 수 있도록 문서 전체를 담아 주세요.'])])]
     },
     {
-      id: 'supplement', title: '보완서류 제출', description: '보완 안내에서 요청받은 서류를 등록해 주세요.',
+      id: 'supplement', title: '보완 서류 제출', description: '보완 안내에서 요청받은 서류를 등록해 주세요.',
       groups: [all('보완 요청 서류', [documentItem('supplement-document', '보완 요청 서류', '요청받은 서류를 첨부해 주세요.',
         ['보완 안내에서 요청받은 항목을 확인하고, 해당 서류를 읽을 수 있도록 전체 페이지를 첨부해 주세요.'])])]
     },

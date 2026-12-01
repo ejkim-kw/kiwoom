@@ -12,9 +12,7 @@
     'certificate-account-proof': ['date', 'seal'],
     'certificate-foreign-dividend': ['year', 'seal'],
     'certificate-foreign-paid-tax': ['year', 'seal'],
-    'certificate-resident': ['date'],
-    'certificate-domestic-outbound': ['startDate', 'endDate'],
-    'certificate-foreign-transfer': ['startDate', 'endDate']
+    'certificate-resident': ['date']
   };
   const fields = {
     language: {label:'발급 언어', choices:['국문', '영문']},
