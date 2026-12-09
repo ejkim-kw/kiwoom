@@ -105,10 +105,11 @@
   }
   function syncDemoControls() {
     const phone = app.querySelector('#phone-form');
-    const account = app.querySelector('#account-form [name="password"]')?.form;
+    const pin = app.querySelector('#account-pin');
+    const account = pin?.form;
     const selected = account?.querySelector('[name="account"]:checked');
     const code = phone?.querySelector('[name="code"]');
-    fillButton.disabled = (!phone && !account) || !!(account && (!selected || account.elements.password.disabled || account.elements.password.readOnly));
+    fillButton.disabled = (!phone && !account) || !!(account && (!selected || pin.disabled || (pin.readOnly && !pin.hasAttribute('data-preview-pin'))));
     fillButton.dataset.action = code ? 'demo-code' : account ? 'demo-account' : 'demo-phone';
     context.textContent = code ? '인증번호 입력란에 시연 번호를 채웁니다.' : phone ?
       '휴대폰 인증에 필요한 정보를 채웁니다. 약관 동의는 직접 선택해 주세요.' : account ?
@@ -257,7 +258,7 @@
     if (moreContact) display.style.setProperty('--entry-fog-bottom', `${Math.max(0, anchor - visibleBottom)}px`);
   }
   const authRow = '#phone-form [data-phone-step], #account-form .account-password-field, #account-form .account-choice';
-  function alignAuthField(control, animate) {
+  function alignAuthField(control, animate, keepVisible = false) {
     const step = control?.closest(authRow);
     if (!step || sheet.open || document.activeElement !== control) return;
     const main = step.closest('main');
@@ -270,12 +271,18 @@
     const header = app.querySelector('.topbar');
     app.style.setProperty('--topbar-height', header.offsetHeight + 'px');
     const scale = desktop.matches ? Number(getComputedStyle(app).zoom) || 1 : 1;
-    const guideBox = guide.getBoundingClientRect();
-    const targetTop = visibleTop + header.getBoundingClientRect().height + guideBox.height;
+    const headerBox = header.getBoundingClientRect();
+    const guideHeight = guide.getBoundingClientRect().height;
     const field = step.getBoundingClientRect();
+    const limitedViewport = !desktop.matches || display.classList.contains('preview-keypad-open');
+    const gap = limitedViewport ? 8 : 0;
+    const guideFits = !limitedViewport || headerBox.height + guideHeight + field.height + 2 * gap <= visibleBottom - visibleTop;
+    main.classList.toggle('auth-guide-scrolls', !guideFits);
+    const targetTop = visibleTop + headerBox.height + (guideFits ? guideHeight : 0) + gap;
     // Keep the full review in view unless the keyboard or sticky guide obscures the field.
-    const keepPosition = main.classList.contains('phone-review-page') || ['name','code'].includes(step.dataset.phoneStep);
-    if (keepPosition && field.top >= guideBox.bottom - 1 && field.bottom <= visibleBottom) return;
+    const keepPosition = keepVisible || main.classList.contains('phone-review-page') || ['name','code'].includes(step.dataset.phoneStep);
+    const clearTop = Math.max(visibleTop, headerBox.bottom, guide.getBoundingClientRect().bottom);
+    if (keepPosition && field.top >= clearTop - 1 && field.bottom <= visibleBottom) return;
 
     // A partially revealed form may be shorter than the viewport. Reserve only the
     // remaining space needed to place this field below the instructions.
@@ -300,6 +307,7 @@
     }
   });
   window.ARSViewport = {
+    revealAuthField(control) { alignAuthField(control, false, true); },
     focusAuthField(control, animate = true) {
       const alreadyFocused = document.activeElement === control;
       control.focus({preventScroll: !!control.closest(authRow)});
@@ -340,13 +348,24 @@
   window.addEventListener('scroll', syncBounds, { passive: true });
   screen.addEventListener('scroll', queueScrollEffects, { passive: true });
   window.addEventListener('scroll', queueScrollEffects, { passive: true });
-  function onVisualViewportChange() {
+  const viewport = window.visualViewport;
+  let lastViewportTop = viewport?.offsetTop ?? 0;
+  let authViewportFrame = 0;
+  function onVisualViewportChange(event) {
+    const moved = viewport.offsetTop !== lastViewportTop;
+    lastViewportTop = viewport.offsetTop;
     syncBounds();
     queueScrollEffects();
+    // Keyboard panning can change offsetTop after the last resize event.
+    if ((moved || event.type === 'resize') && !authViewportFrame) {
+      authViewportFrame = requestAnimationFrame(() => {
+        authViewportFrame = 0;
+        alignAuthField(document.activeElement, false, true);
+      });
+    }
   }
-  window.visualViewport?.addEventListener('resize', onVisualViewportChange, { passive: true });
-  window.visualViewport?.addEventListener('resize', () => alignAuthField(document.activeElement, false), { passive: true });
-  window.visualViewport?.addEventListener('scroll', onVisualViewportChange, { passive: true });
+  viewport?.addEventListener('resize', onVisualViewportChange, { passive: true });
+  viewport?.addEventListener('scroll', onVisualViewportChange, { passive: true });
   document.addEventListener('ars-launch-complete', queueScrollEffects);
   sheet.addEventListener('close', () => { if (!sheet.open) root.classList.remove('sheet-open'); syncDemoControls(); queueScrollEffects(); });
   enableChipDragging();

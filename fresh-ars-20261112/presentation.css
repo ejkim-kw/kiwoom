@@ -63,6 +63,7 @@ html { background: var(--canvas); }
 .console-notes li + li { margin-top: 8px; }
 .demo-console [hidden] { display: none !important; }
 .mobile-console-trigger, .mobile-console-close { display: none; }
+.preview-keypad { display: none; }
 @media (max-width: 767px), (hover: none), (pointer: coarse) {
   html:has(.launch-screen:not([hidden]), .demo-console:popover-open) { overflow: hidden; }
   :root:not([data-public-presentation]) { --tools-bar-height: calc(44px + env(safe-area-inset-top, 0px)); }
@@ -182,6 +183,43 @@ html { background: var(--canvas); }
   .topbar { padding-top: 8px; }
   .device-home-indicator { flex: 0 0 var(--indicator-height); display: flex; align-items: center; justify-content: center; background: var(--device-screen-bg); }
   .device-home-indicator span { width: 112px; height: 4px; background: #272a35; border-radius: 5px; }
+  .preview-keypad {
+    --key-height: clamp(28px, 4.3dvh, 41px);
+    display: grid;
+    flex: none;
+    z-index: 17;
+    gap: 5px;
+    padding: 4px 7px 8px;
+    border-top: 1px solid #d5d9e6;
+    background: #e9ecf4;
+  }
+  .preview-keypad[data-secure] { background: #eeebf9; }
+  .preview-keypad-header { display: flex; align-items: center; justify-content: space-between; padding-inline: 5px; }
+  .preview-keypad-header strong { font-size: .8125rem; color: var(--muted); }
+  .preview-keypad-header button { min-height: 30px; padding: 3px 10px; color: var(--brand); font-size: .875rem; font-weight: 700; }
+  .preview-keypad-row { display: flex; gap: 4px; justify-content: center; }
+  .preview-keypad-key, .preview-keypad-spacer {
+    flex: 1;
+    min-width: 0;
+    min-height: var(--key-height);
+  }
+  .preview-keypad-key {
+    padding: 1px;
+    border-radius: 7px;
+    background: var(--surface);
+    box-shadow: 0 1px 1px #20264220;
+    color: var(--fg);
+    font-size: 1rem;
+    line-height: 1.2;
+  }
+  .preview-keypad-key.utility { max-width: 64px; background: #dce1ee; color: #343a57; font-size: .8125rem; }
+  .preview-keypad-key.space { flex: 4; font-size: .8125rem; }
+  .preview-keypad-key[aria-pressed=true] { background: var(--brand); color: white; }
+  .preview-keypad-key:active { background: #dcdff7; }
+  .preview-keypad-open .device-home-indicator { background: #e9ecf4; }
+  #account-pin[data-preview-pin] { background: white; }
+  dialog:has(>.preview-keypad) .sheet-inner { padding-bottom: 0; }
+  dialog>.preview-keypad { padding-bottom: calc(var(--indicator-height) + 8px); }
   .preview-hint { display: block; margin: 16px 0 0; color: #787b91; font-size: 13px; line-height: 1.5; text-align: center; }
   .app-shell:has(> .sticky-actions) { display: flex; flex-direction: column; }
   .content.with-actions { padding-bottom: 32px; }

@@ -7,6 +7,8 @@
   const profileEmail = 'kiwoom.kim@example.com';
   const demoIncomingPhone = '01012345678';
   const menuChipLimit = 5;
+  const searchAgeGroupKey = 'fresh-ars-20261112-search-age-group';
+  const recommendedMenuTitle = '추천 인기메뉴';
   const popularMenu = [
     {label:'비밀번호 재설정', action:'service', id:'password-change'},
     {label:'금융 상품 문의', action:'connect-skill', id:'products'},
@@ -15,18 +17,26 @@
     {label:'증명서 신청 내역', action:'service', id:'certificate-history'}
   ];
   const E=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const loanAmountUnit = 10_000;
+  const saleLoanRates = {threshold:20_000_000, atOrBelow:0.0585, above:0.0735};
+  const demoLoanRepaymentDays = 2;
+  const formatAnnualRate = rate => `연 ${(rate * 100).toFixed(2)}%`;
+  const formatWon = amount => `${amount.toLocaleString('ko-KR')}원`;
   const demoAccounts = [
-    { id: '12345678', name: '위탁종합', number: '1234-5678', bank: '국민은행', bankTail: '67890', loginId: 'kwkim01', inactiveId: true, kycComplete: true, returned: false },
-    { id: '87654321', name: 'ISA', number: '8765-4321', bank: '신한은행', bankTail: '21876', loginId: 'kwkim02', inactiveId: false, kycComplete: false, returned: false },
-    { id: '24681357', name: '연금저축', number: '2468-1357', bank: '우리은행', bankTail: '03579', loginId: 'kwkim03', inactiveId: false, kycComplete: true, kycRenewalRequired: true, returned: true }
+    { id: '12345678', name: '위탁종합', number: '1234-5678', bank: '국민은행', bankTail: '67890', loginId: 'kwkim01', inactiveId: true, kycComplete: true, returned: false, unpaidAmount: 150_000, saleCollateralLimit: 30_000_000 },
+    { id: '87654321', name: 'ISA', number: '8765-4321', bank: '신한은행', bankTail: '21876', loginId: 'kwkim02', inactiveId: false, kycComplete: false, returned: false, unpaidAmount: 150_000, saleCollateralLimit: 95_000 },
+    { id: '24681357', name: '연금저축', number: '2468-1357', bank: '우리은행', bankTail: '03579', loginId: 'kwkim03', inactiveId: false, kycComplete: true, kycRenewalRequired: true, returned: true, unpaidAmount: 150_000, saleCollateralLimit: 0 }
   ];
   const S={auth:{phone:false,account:false},phone:{},sms:{issued:0,attempts:0},accounts:[],selectedAccount:'',authStartedFor:null,accountAttempts:0,expanded:null,query:'',menuQuery:'',drafts:{},files:{},records:[],outcomes:{},review:null,unlocked:new Set(),endReason:null,large:false,recent:[],returnFocus:null,modalContext:null};
-  let recentSearches = [];
+  let searchAgeGroup = null;
+  try {
+    const storedGroup = localStorage.getItem(searchAgeGroupKey);
+    if (/^(?:0|[1-9]0|1[0-2]0)$/.test(storedGroup)) searchAgeGroup = Number(storedGroup);
+  } catch (_) { /* Search works without storage. */ }
   try{S.large=localStorage.getItem('fresh-ars-20261112-large')==='true';const r=JSON.parse(localStorage.getItem('fresh-ars-20261112-recent')||'[]');S.recent=Array.isArray(r)?r.filter(id=>D.service(id)).slice(0,menuChipLimit):[];}catch(_){/* Private browsing still works. */}
   document.documentElement.classList.toggle('large-type',S.large);
   const paths={
     search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/>',
-    clock:'<circle cx="13" cy="13" r="11.5" fill="currentColor" stroke="none"/><path d="M13 6.5V13l4 2.5" stroke="#fff" stroke-width="1.9"/>',
     menu:'<path d="M3 5h18M3 12h18M3 19h18"/>',
     textSize:'<path d="m2 19 3.5-9L9 19m-5.5-3h4M11 19l5.5-14L22 19m-9-4h7"/>',
     chevron:'<path d="m9 5 7 7-7 7"/>',down:'<path d="m6 9 6 6 6-6"/>',back:'<path d="m15 4-8 8 8 8"/>',close:'<path d="m6 6 12 12M18 6 6 18"/>',
@@ -82,8 +92,8 @@
     if (service.channels.length === 1 && service.channels[0] === 'staff') return staffContactLink(service, compact);
     return `<button type="button" class="other-methods-link${compact ? ' compact' : ''}" data-action="channels" data-id="${E(service.id)}" aria-haspopup="dialog" aria-controls="sheet">다른 이용 방법 확인하기${chevron()}</button>`;
   }
-  function staffContactLink(service, compact = false) {
-    return `<button type="button" class="other-methods-link${compact ? ' compact' : ''}" data-action="channel" data-id="${E(service.id)}" data-channel="staff" aria-haspopup="dialog" aria-controls="sheet">상담원 연결하기${chevron()}</button>`;
+  function staffContactLink(service, compact = false, label = '상담원 연결하기') {
+    return `<button type="button" class="other-methods-link${compact ? ' compact' : ''}" data-action="channel" data-id="${E(service.id)}" data-channel="staff" aria-haspopup="dialog" aria-controls="sheet">${E(label)}${chevron()}</button>`;
   }
   function btn(text,action,extra='',kind=''){return `<button type="button" class="btn ${kind}" data-action="${action}" ${extra}>${E(text)}</button>`;}
   function callout(text,type=''){return `<div class="callout ${type}">${icon(type==='success'?'check':'info')}<div>${text}</div></div>`;}
@@ -359,8 +369,6 @@
   function allMenu() {
     const matches = menuMatches();
     const active = !!S.menuQuery.trim();
-    const shortcuts = S.recent.length ? S.recent.map(id =>
-      `<button type="button" class="chip" data-action="service" data-id="${E(id)}">${E(D.service(id).label)}</button>`).join('') : popularChips();
     return `${top('전체 메뉴', {mode:'menu'})}<main id="main" class="content with-actions menu-page"><div class="search-dock">
       <form id="menu-search" class="search-box menu-search" role="search" aria-label="전체 메뉴 검색">
         <label class="visually-hidden" for="menu-query">메뉴명 검색</label>
@@ -369,8 +377,8 @@
         <button type="button" id="menu-search-clear" data-action="clear-menu-search" aria-label="메뉴 검색어 지우기" ${S.menuQuery ? '' : 'hidden'}>${icon('close')}</button>
       </form></div>
       <nav id="popular-menu" class="popular-menu" aria-labelledby="popular-menu-title" ${active ? 'hidden' : ''}>
-        <span id="popular-menu-title" class="popular-menu-title">${S.recent.length ? '최근 메뉴' : `${icon('flame')}인기 메뉴`}</span>
-        <div class="popular-menu-items">${shortcuts}</div>
+        <span id="popular-menu-title" class="popular-menu-title">${icon('flame')}${recommendedMenuTitle}</span>
+        <div class="popular-menu-items">${popularChips()}</div>
       </nav>
       <p id="menu-search-status" class="count menu-search-status" role="status" aria-live="polite" ${active ? '' : 'hidden'}>${active ? `검색 결과 ${matches.length}개` : ''}</p>
       <div id="menu-results">${menuResults(matches)}</div>
@@ -383,16 +391,24 @@
   }
   function searchChatbots() {
     return `<section class="search-discovery search-chatbots"><h2>${icon('chatbot')}챗봇 추천</h2><div class="search-chatbot-cards">
-      <article class="detail-card search-chatbot-card">${icon('sparkles','chatbot-sparkles')}<h3>AI <span>업무</span> 챗봇</h3><p>각종 신청 및 기타 서비스<wbr>에 관해 물어보세요</p>${icon('arrow','chatbot-arrow')}</article>
-      <article class="detail-card search-chatbot-card">${icon('sparkles','chatbot-sparkles')}<h3>AI <span>투자</span> 챗봇</h3><p>주식 및 투자 상품에 관한 내용을 물어보세요</p>${icon('arrow','chatbot-arrow')}</article>
+      <article class="detail-card search-chatbot-card">${icon('sparkles','chatbot-sparkles')}${icon('arrow','chatbot-arrow')}<h3>AI <span>업무</span> 챗봇</h3><p>각종 신청 및 기타 서비스<wbr>에 관해 물어보세요</p></article>
+      <article class="detail-card search-chatbot-card">${icon('sparkles','chatbot-sparkles')}${icon('arrow','chatbot-arrow')}<h3>AI <span>투자</span> 챗봇</h3><p>주식 및 투자 상품에 관한 내용을 물어보세요</p></article>
     </div></section>`;
   }
+  function ageGroupSuggestions() {
+    if (searchAgeGroup === null) return '';
+    // Sample menu selections for the prototype.
+    const ids = searchAgeGroup < 30 ? ['resume', 'ipo', 'password-change']
+      : searchAgeGroup < 50 ? ['documents', 'certificate-history', 'ipo']
+      : ['info', 'certificate-income', 'withdrawal-status'];
+    const chips = ids.map(id => `<button type="button" class="chip" data-action="service" data-id="${id}">${E(D.service(id).label)}</button>`).join('');
+    const group = searchAgeGroup ? `${searchAgeGroup}대` : '10세 미만';
+    return `<section class="search-discovery"><h2>${icon('person','search-age-icon')}${group} 인기메뉴</h2>
+      <div class="search-chips search-age-menus">${chips}</div></section>`;
+  }
   function searchSuggestions() {
-    const recent = recentSearches.map(query =>
-      `<button class="chip" type="button" data-action="search-recent" data-query="${E(query)}">${E(query)}</button>`).join('');
-    return `<section class="search-discovery"><h2>${icon('clock','search-history-icon')}최근 검색어</h2>
-      ${recent ? `<div class="search-chips search-history">${recent}</div>` : '<p class="search-history-empty">최근 검색어가 없습니다.</p>'}</section>
-      <section class="search-discovery"><h2>${icon('search-flame','search-popular-icon')}인기 메뉴</h2><div class="search-chips search-popular">${popularChips()}</div></section>
+    return `${ageGroupSuggestions()}
+      <section class="search-discovery"><h2>${icon('search-flame','search-popular-icon')}${recommendedMenuTitle}</h2><div class="search-chips search-popular">${popularChips()}</div></section>
       ${searchChatbots()}`;
   }
   function searchResults(sections) {
@@ -424,7 +440,6 @@
     S.query = query.trim().slice(0, 80);
     const sections = D.searchSections(S.query);
     const count = sections.menus.length + sections.related.length + sections.questions.length;
-    if (count) recentSearches = [S.query, ...recentSearches.filter(entry => entry.toLowerCase() !== S.query.toLowerCase())].slice(0, menuChipLimit);
     document.getElementById('search-clear').hidden = !S.query;
     document.getElementById('search-results').innerHTML = searchResults(sections);
     document.getElementById('search-status').textContent = S.query ? `검색 결과 ${count}건` : '';
@@ -624,6 +639,50 @@
   }
   function remaining(){const seconds=Math.max(0,180-Math.floor((Date.now()-S.sms.issued)/1000));return `${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`;}
   function amountCard(title,amount,items=[]){return `<div class="detail-card"><h2>${E(title)}</h2><p class="number-large">${E(amount)}<span>원</span></p>${facts(items)}</div>`;}
+  function unpaidCard(account) {
+    const unpaid = account?.unpaidAmount ?? 0;
+    return amountCard('미수금', unpaid.toLocaleString('ko-KR'), [
+      ['계좌', account?.number || ''], ['조회 기준', '현재 계좌 정보'], ['처리 상태', unpaid ? '입금 필요' : '미수금 없음']
+    ]);
+  }
+  function maximumSaleCollateralAmount(account) {
+    return Math.floor(account.saleCollateralLimit / loanAmountUnit) * loanAmountUnit;
+  }
+  function saleCollateralLoan(service) {
+    const account = selectedAccount();
+    if (!account?.verified) return callout('계좌를 인증한 후 다시 조회해 주세요.', 'warning');
+
+    const {unpaidAmount, saleCollateralLimit} = account;
+    const maximum = maximumSaleCollateralAmount(account);
+    const suggested = Math.min(Math.ceil(unpaidAmount / loanAmountUnit) * loanAmountUnit, maximum);
+    const notice = maximum > 0 && maximum < unpaidAmount
+      ? callout(`최대 금액을 신청해도 미수금 ${formatWon(unpaidAmount - maximum)}이 남습니다. 남은 미수금을 반드시 확인해 주세요.`, 'warning')
+      : '';
+    const limitCard = amountCard('대출 가능 금액', saleCollateralLimit.toLocaleString('ko-KR'), [
+      ['최대 신청 금액', formatWon(maximum)]
+    ]);
+    const id = service.id;
+    let action;
+    if (S.outcomes[id]) {
+      action = btn('신청 결과 확인하기', 'view-loan-result', `data-id="${id}"`);
+    } else if (maximum === 0) {
+      action = callout('이 계좌에서 신청할 수 있는 대출 금액이 없습니다. 남은 미수금과 입금 방법은 상담원에게 확인해 주세요.', 'warning');
+    } else {
+      action = `<form id="work-form" data-id="${id}" novalidate>
+        ${field('amount', '대출 신청 금액', {
+          value: S.drafts[id]?.amount ?? (suggested ? suggested.toLocaleString('ko-KR') : ''),
+          inputmode: 'numeric', placeholder: '금액을 입력해 주세요.',
+          hint: `1만 원 단위로 최대 ${formatWon(maximum)}까지 신청할 수 있습니다.`
+        })}
+        <p class="hint">${formatWon(saleLoanRates.threshold)} 이하 ${formatAnnualRate(saleLoanRates.atOrBelow)}<br>
+          ${formatWon(saleLoanRates.threshold)} 초과 ${formatAnnualRate(saleLoanRates.above)}<br>
+          예상 이자는 ${demoLoanRepaymentDays}일 기준으로 계산합니다.</p>
+        <button class="btn" type="submit">대출 신청하기</button>
+      </form>`;
+    }
+    return `${unpaidCard(account)}${limitCard}${notice}${action}
+      ${demoNote('미수금, 대출 한도, 금리와 신청 결과는 시연 값입니다.')}`;
+  }
   const identityKinds = {name:'이름', resident:'주민등록번호', both:'이름·주민등록번호'};
   const hasNameChange = kind => kind === 'name' || kind === 'both';
   function currentIdentityKind() {
@@ -1107,7 +1166,8 @@
     case 'outbound':return `<div class="empty-state">${icon('empty')}<h2>출고 신청 내역이 없습니다</h2><p>현재 계좌에는 주식 출고 내역이 없습니다.<br>궁금한 내용은 상담원에게 문의해 주세요.</p></div>`;
     case 'withdrawal-status': return withdrawalStatus();
     case 'dormant': case 'limit': case 'trading': return withdrawalDetail(s);
-    case 'unpaid':return `<p class="lead">미수금과 입금 필요 금액을 확인합니다.</p>${amountCard('미수금','150,000',[['계좌',accountNumber()],['조회 기준','현재 계좌 정보'],['처리 상태','입금 필요']])}${callout('실제 미수금·상환기한·반대매매 여부는 거래내역 확인이 필요합니다. 자세한 내용은 영웅문S# 또는 상담원에게 확인해 주세요.','warning')}`;
+    case 'unpaid':return `<p class="lead">미수금과 입금 필요 금액을 확인합니다.</p>${unpaidCard(selectedAccount())}${callout('실제 미수금·상환기한·반대매매 여부는 거래내역 확인이 필요합니다. 자세한 내용은 영웅문S# 또는 상담원에게 확인해 주세요.','warning')}`;
+    case 'sale-collateral-loan':return saleCollateralLoan(s);
     case 'otp':return `<p class="lead">계좌에 등록된 실물 OTP 정보입니다.</p><div class="detail-card"><div class="card-top"><h2>실물 OTP</h2><span class="status-badge success">이용 가능</span></div>${facts([['제조사','보안매체'],['일련번호','****1234'],['등록일','2025.03.12'],['상태','정상']])}</div>${callout('OTP를 분실한 경우 사고 접수 후 사용 정지 여부를 확인해 주세요.')}${btn('OTP 사고 안내','service','data-id="otp-loss"','outline')}`;
     default:return '';
   }}
@@ -1146,12 +1206,23 @@
     }
     const footerAction = s.id === 'withdrawal-status' ? staffContactLink(s) : s.channels.length ? otherMethodsLink(s) : '';
     return `${top(s.label)}${s.level === 3 ? currentAccountCard() : ''}
-      <main id="main" class="content">${workBody(s)}
+      <main id="main" class="content${s.id === 'sale-collateral-loan' ? ' sale-loan' : ''}">${workBody(s)}
         ${footerAction ? `<div class="work-actions">${footerAction}</div>` : ''}
       </main>${footerNote()}`;
   }
   function reviewPage(s){if(!S.review||S.review.id!==s.id)return workPage(s);return `${top(s.label)}${currentAccountCard()}<main id="main" class="content with-actions"><p class="lead">신청할 내용을 확인해 주세요.</p><div class="detail-card">${facts(S.review.items)}</div>${demoNote('시연 확인 버튼을 누르면 가상 접수 결과가 표시됩니다. 실제 신청이나 거래는 이루어지지 않습니다.')}<button class="text-button" data-action="edit-work">입력 내용 수정하기</button></main>${sticky(btn(actionLabels[s.kind||s.id]||'확인하기','confirm-work',`data-id="${s.id}"`))}`;}
   function resultPage(s){const r=S.outcomes[s.id];if(!r)return workPage(s);return `${top(s.label)}<main id="main" class="result"><div class="result-icon">${icon('check')}</div><h2>${E(r.title)}</h2>${r.description?`<p>${E(r.description)}</p>`:''}<div class="detail-card">${facts([...(r.number?[['접수번호',r.number]]:[]),...r.items])}</div>${r.history?btn('신청 내역 확인하기','service',`data-id="${r.history}"`):''}${btn('홈으로 이동하기','home','',r.history?'secondary':'')}</main>${footerNote()}`;}
+  function saleCollateralResult(service) {
+    const result = S.outcomes[service.id];
+    if (!result) return workPage(service);
+    const actions = staffContactLink(service, false, '추가 문의 · 상담원 연결하기') + btn('확인하기', 'home');
+    return `${top(service.label, {context:true})}<main id="main" class="result sale-loan">
+      <div class="result-icon">${icon('check')}</div>
+      <h1>대출 신청을 완료했습니다</h1>
+      <section class="detail-card"><h2>신청 내용</h2>${facts(result.items)}</section>
+      ${result.remaining ? callout(`신청 금액만큼 충당할 경우 미수금 ${formatWon(result.remaining)}이 남습니다. 남은 미수금을 반드시 확인해 주세요.`, 'warning') : ''}
+    </main>${sticky(actions)}`;
+  }
   function emptyPage(s){const labels={resume:'진행 중인 계좌 개설 신청이 없습니다',applications:'비대면 신청 내역이 없습니다',unpaid:'조회된 미수금이 없습니다',otp:'등록된 실물 OTP가 없습니다'};return `${top(s.label)}<main id="main" class="content"><div class="empty-state">${icon('empty')}<h2>${labels[s.id]||'조회된 내역이 없습니다'}</h2><p>다른 업무를 선택하거나 다시 조회해 주세요.</p></div>${btn('다시 조회하기','refresh-result')}${support(s)}</main>${footerNote()}`;}
   function endedPage() {
     const message = S.endReason === 'staff' ? '인증·입력 정보는 초기화되었습니다.' :
@@ -1372,6 +1443,7 @@
       else if (s.id === 'cdd') app.innerHTML = cddPage(s);
       else if (r.stage === 'confirm') app.innerHTML = reviewPage(s);
       else if (s.kind === 'certificate' && r.stage === 'result') app.innerHTML = certificateResult(s);
+      else if (s.id === 'sale-collateral-loan' && r.stage === 'result') app.innerHTML = saleCollateralResult(s);
       else if (r.stage === 'result') app.innerHTML = resultPage(s);
       else if (r.stage === 'empty' && s.id !== 'certificate-history') app.innerHTML = emptyPage(s);
       else app.innerHTML = workPage(s);
@@ -1614,12 +1686,26 @@
   function validCustomerName(name) {
     return /^[가-힣a-zA-Z\s]{2,20}$/.test(name) && name.replace(/\s/g,'').length >= 2;
   }
-  function validBirth(b,g) {
-    if (!/^\d{6}$/.test(b) || !/^[1-8]$/.test(g)) return false;
+  function birthDate(b,g) {
+    if (!/^\d{6}$/.test(b) || !/^[1-8]$/.test(g)) return null;
     const year = ('3478'.includes(g) ? 2000 : 1900) + Number(b.slice(0,2));
     const month = Number(b.slice(2,4)), day = Number(b.slice(4,6));
     const date = new Date(year, month - 1, day);
-    return date.getMonth() === month - 1 && date.getDate() === day && date <= new Date();
+    return date.getMonth() === month - 1 && date.getDate() === day ? date : null;
+  }
+  function validBirth(b,g) {
+    const date = birthDate(b,g);
+    return date !== null && date <= new Date();
+  }
+  function rememberSearchAgeGroup() {
+    const date = birthDate(S.phone.birth, S.phone.gender);
+    const today = new Date();
+    if (!date || date > today) return;
+    const beforeBirthday = today.getMonth() < date.getMonth() ||
+      (today.getMonth() === date.getMonth() && today.getDate() < date.getDate());
+    const age = today.getFullYear() - date.getFullYear() - Number(beforeBirthday);
+    searchAgeGroup = Math.floor(age / 10) * 10;
+    try { localStorage.setItem(searchAgeGroupKey, String(searchAgeGroup)); } catch (_) { /* Keep the age group in memory. */ }
   }
   function phoneErrors(p) {
     const name = (p.name || '').trim(), suffixReady = /^[1-8]$/.test(p.gender);
@@ -1774,6 +1860,7 @@
       form.elements.code.select();
       return;
     }
+    rememberSearchAgeGroup();
     S.auth.phone=true; S.auth.account=false; S.accounts=demoAccounts.map(a=>({...a}));
     S.selectedAccount=''; S.phone={}; S.sms.issued=0;
     render(); V.scrollTo(0,0);
@@ -1813,7 +1900,7 @@
   }
   function updateAccountPin(input) {
     const form = input.form;
-    if (input.disabled || input.readOnly) return;
+    if (input.disabled || S.accountAttempts >= 3) return;
     clearError(form);
     form.querySelector('[type=submit]').disabled = !accountPinPattern.test(input.value);
     if (/\D/.test(input.value)) showError('계좌 비밀번호는 숫자 4~8자리로 입력해 주세요.', 'password', form);
@@ -1848,6 +1935,7 @@
       S.accountAttempts++;
       const locked = S.accountAttempts >= 3;
       if (locked) {
+        form.elements.password.removeAttribute('data-preview-pin');
         form.elements.password.readOnly = true;
         const guide = document.getElementById('account-instruction');
         if (guide) guide.textContent = '선택한 계좌의 인증 결과를 확인해 주세요.';
@@ -1881,7 +1969,7 @@
     const items=Object.entries(labels).filter(([k])=>d[k]).map(([k,label])=>[label,k==='amount'?Number(d[k].replace(/,/g,'')).toLocaleString('ko-KR')+'원':d[k]]);if(s.id==='extension')items.push(['대출금액','1,000,000원'],['연장 후 만기일','2027.02.18']);return items;
   }
   function completeWork(id){const s=D.service(id);if(!s||!actionLabels[s.kind||id]||D.authStep(id,S.auth)||S.review?.id!==id)return;const items=S.review.items,number=String(S.records.length+1).padStart(8,'0');S.records.push({accountId:S.selectedAccount,type:id,family:s.kind||id,label:s.label,number,items:items.filter(([k])=>!['주소','수령 정보','변경할 이름','변경할 주민번호'].includes(k))});S.outcomes[id]={title:id==='repayment'?'현금 상환을 완료했습니다':id==='extension'?'만기 연장을 완료했습니다':'신청을 완료했습니다',number,items,history:s.kind==='certificate'?'certificate-history':['repayment','extension'].includes(s.kind||id)?null:'applications'};delete S.drafts[id];delete S.files[id];S.review=null;go(`service/${id}/result`);}
-  function eraseSession(){accountWork.clear();S.auth={phone:false,account:false};S.phone={};S.sms={issued:0,attempts:0};S.accounts=[];S.selectedAccount='';S.authStartedFor=null;S.accountAttempts=0;S.modalContext=null;S.query='';S.menuQuery='';recentSearches=[];S.drafts={};S.files={};S.records=[];S.outcomes={};S.review=null;S.unlocked.clear();}
+  function eraseSession(){accountWork.clear();S.auth={phone:false,account:false};S.phone={};S.sms={issued:0,attempts:0};S.accounts=[];S.selectedAccount='';S.authStartedFor=null;S.accountAttempts=0;S.modalContext=null;S.query='';S.menuQuery='';S.drafts={};S.files={};S.records=[];S.outcomes={};S.review=null;S.unlocked.clear();}
   function endSession(reason) {
     eraseSession();
     S.endReason = reason;
@@ -1896,7 +1984,11 @@
     S.expanded = null;
     S.returnFocus = null;
     noticeIndex = 0;
-    try { localStorage.removeItem('fresh-ars-20261112-recent'); } catch (_) { /* Storage may be unavailable. */ }
+    searchAgeGroup = null;
+    try {
+      localStorage.removeItem('fresh-ars-20261112-recent');
+      localStorage.removeItem(searchAgeGroupKey);
+    } catch (_) { /* Storage may be unavailable. */ }
     go('home');
     V.scrollTo(0, 0);
     V.announce?.('시연을 초기화했습니다.');
@@ -1920,11 +2012,43 @@
     }
   }
   function safeHome(){const f=document.getElementById('work-form');if(f)captureDraft(f);go('home');}
+  function submitSaleCollateralLoan(service, form) {
+    const account = selectedAccount();
+    if (!account?.verified || S.outcomes[service.id]) return;
+    clearError(form);
+    const value = form.elements.amount.value.trim();
+    const amount = Number(value.replace(/,/g, ''));
+    const maximum = maximumSaleCollateralAmount(account);
+    if (maximum === 0) return;
+    if (!D.validAmount(value, maximum) || amount % loanAmountUnit !== 0) {
+      showError(`1만 원 단위로 최대 ${formatWon(maximum)}까지 입력해 주세요.`, 'amount', form);
+      return;
+    }
+    const rate = amount <= saleLoanRates.threshold ? saleLoanRates.atOrBelow : saleLoanRates.above;
+    const interest = Math.round(amount * rate * demoLoanRepaymentDays / 365);
+    const repaymentDate = new Date(Date.now() + demoLoanRepaymentDays * 24 * 60 * 60 * 1000).toLocaleDateString('ko-KR', {
+      timeZone:'Asia/Seoul', year:'numeric', month:'2-digit', day:'2-digit'
+    });
+    const balanceBefore = (account.depositAmount ?? 0) - account.unpaidAmount;
+    const balanceAfter = balanceBefore + amount;
+    S.outcomes[service.id] = {
+      items: [
+        ['계좌', accountLabel(account)], ['대출 신청 금액', formatWon(amount)],
+        ['금리', formatAnnualRate(rate)], ['상환 예정일', repaymentDate], ['예상 이자', formatWon(interest)],
+        [balanceBefore < 0 ? '대출 전 미수금' : '대출 전 예수금', formatWon(Math.abs(balanceBefore))],
+        [balanceAfter < 0 ? '대출 후 미수금' : '대출 후 예수금', formatWon(Math.abs(balanceAfter))]
+      ],
+      remaining: Math.max(0, -balanceAfter)
+    };
+    delete S.drafts[service.id];
+    go(`service/${service.id}/result`);
+  }
   function submitWork(form) {
     const service = current();
     if (!service || form.dataset.id !== service.id || route().stage === 'result') return;
     if (D.authStep(service.id,S.auth)) { render(); return; }
     if (service.id === 'name-change') { requestIdentityLink(service,form); return; }
+    if (service.id === 'sale-collateral-loan') { submitSaleCollateralLoan(service, form); return; }
     if (!actionLabels[service.kind || service.id]) return;
     const items = validateWork(service, form);
     if (!items) return;
@@ -1968,6 +2092,9 @@
       }
       break;
     case 'begin-auth':if(!D.service(id)||D.service(id).level===1)return;S.authStartedFor=id;render();V.scrollTo(0,0);break;
+    case 'view-loan-result':
+      if (s?.id === 'sale-collateral-loan' && id === s.id && !D.authStep(id, S.auth) && S.outcomes[id]) go(`service/${id}/result`);
+      break;
     case 'request-document-link': {
       if (!s?.formTask || s.id !== id || D.authStep(id, S.auth) || !documentLookup(s, currentDocumentScenario(s)).canRequest) return;
       S.outcomes[id] = {linkIssued:true};
@@ -2036,11 +2163,6 @@
       input.focus({preventScroll:true});
       break;
     }
-    case 'search-recent':
-      document.getElementById('search-query').value = b.dataset.query;
-      updateSearch(b.dataset.query);
-      document.getElementById('search-query').focus({preventScroll:true});
-      break;
     case 'choose-certificate':go('certificates');break;
     case 'certificate-options':if(D.service(id)?.kind==='certificate')channels(id,true);break;
     case 'certificate-receipt':
@@ -2059,7 +2181,7 @@
       const form = document.getElementById('account-form');
       const password = form?.elements.password;
       const sample = D.demoAccountPins[form?.elements.account?.value];
-      if (password && !password.disabled && !password.readOnly && sample) {
+      if (password && !password.disabled && S.accountAttempts < 3 && sample) {
         password.value = sample;
         updateAccountPin(password);
         focusAuthField(password);
