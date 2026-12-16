@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   const D=window.ARSData, app=document.getElementById('app'), sheet=document.getElementById('sheet');
+  const skipAuthButton = document.getElementById('demo-skip-auth');
   const V=window.ARSViewport||window;
   const certificates = window.ARSCertificates;
   const profileEmail = 'kiwoom.kim@example.com';
@@ -309,8 +310,8 @@
     if (sheet.open || route().page !== 'consultation') return;
     const area = D.consultationAreas.find(entry => entry.id === id);
     if (!area) return;
-    if (area.destination) showConsultationGuide(area, area.destination);
-    else showConsultationTopics(area);
+    if (area.topics) showConsultationTopics(area);
+    else showConsultationGuide(area, area.destination ?? {skill:area.name});
   }
   function chooseConsultationTopic(id) {
     if (!sheet.open || S.modalContext?.consultation !== 'topics') return;
@@ -1404,6 +1405,7 @@
     stopNoticeTimer();
     if (sheet.open) closeSheet();
     const r = route();
+    if (skipAuthButton) skipAuthButton.disabled = !canSkipDemoAuth();
     updateResultTools(r);
     const detailScreen = S.endReason || ['service', 'notice', 'certificates', 'traffic', 'consultation'].includes(r.page);
     app.className = detailScreen ? 'app-shell detail-screen' : r.page === 'home' ? 'app-shell home-screen' : 'app-shell';
@@ -1915,6 +1917,31 @@
     S.review = null;
     S.selectedAccount = id;
   }
+  function canSkipDemoAuth() {
+    return !S.endReason && (!S.auth.account || S.accounts.some(account => !account.verified));
+  }
+  function skipDemoAuth() {
+    if (!canSkipDemoAuth()) return;
+    const switching = switchingAccount();
+    const previous = S.selectedAccount;
+    const candidate = switching ? document.querySelector('#account-form [name=account]:checked')?.value : previous;
+    if (!S.accounts.length) S.accounts = demoAccounts.map(account => ({...account}));
+    const account = S.accounts.find(entry => entry.id === (candidate || previous)) ?? S.accounts[0];
+    for (const entry of S.accounts) entry.verified = true;
+    S.auth = {phone:true, account:true};
+    S.phone = {};
+    S.sms = {issued:0, attempts:0};
+    S.accountAttempts = 0;
+    S.authStartedFor = null;
+
+    const changedAccount = switching && account.id !== previous;
+    if (changedAccount) activateAccount(account.id);
+    else S.selectedAccount = account.id;
+    if (switchingAccount()) leaveAccountPicker(switching && !changedAccount);
+    else render();
+    V.scrollTo(0, 0);
+    V.announce?.(`휴대폰·계좌 인증을 생략했습니다. ${accountLabel(account)} 계좌를 사용합니다.`);
+  }
   function confirmAccount(form) {
     if (!S.auth.phone) { render(); return; }
     const switching = switchingAccount();
@@ -2175,6 +2202,7 @@
     case 'terms':showPhoneTerms(S.modalContext?.termIndex);break;
     case 'phone-term':phoneTermDetail(Number(b.dataset.index));break;
     case 'agree-phone-terms':agreePhoneTerms();break;
+    case 'demo-skip-auth':skipDemoAuth();break;
     case 'demo-phone':S.phone={name:'김키움',birth:'900101',gender:'1',carrier:'SKT',phone:demoIncomingPhone,consent:false};S.sms.issued=0;render();if(S.sms.attempts < 3)showPhoneTerms();break;
     case 'demo-code':{const input=document.querySelector('[name=code]');if(input){input.value='123456';input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();}}break;
     case 'demo-account': {

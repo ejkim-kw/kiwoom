@@ -9,12 +9,12 @@
   <link rel="stylesheet" href="styles.css?v=20261209-sale-loan-rate">
   <link rel="stylesheet" href="presentation.css?v=20261202-preview-keypad">
   <link rel="stylesheet" href="digital-form.css?v=20261201-page-canvas">
-  <script defer src="presentation.js?v=20261202-preview-keypad"></script>
+  <script defer src="presentation.js?v=20261216-demo-auth"></script>
   <script defer src="preview-keypad.js?v=20261202"></script>
-  <script defer src="data.js?v=20261209-sale-collateral"></script>
+  <script defer src="data.js?v=20261216-consultation-order"></script>
   <script defer src="certificates.js?v=20261201-menu-labels"></script>
   <script defer src="digital-form-data.js?v=20261201-menu-labels"></script>
-  <script defer src="app.js?v=20261209-sale-loan-balances"></script>
+  <script defer src="app.js?v=20261216-demo-auth"></script>
   <script defer src="digital-form.js?v=20261124-identity-change"></script>
 </head>
 <body>
@@ -65,6 +65,7 @@
       <p class="console-overview">실제 개인정보 대신 시연 정보를 사용해 주세요. 입력값은 서버로 전송되지 않습니다. 조회·접수·금융거래와 앱·전화 연결은 시연입니다.</p>
       <div class="console-actions">
         <button id="demo-fill" class="console-button primary ars-tool" type="button" data-action="demo-phone" disabled>시연 정보 채우기</button>
+        <button id="demo-skip-auth" class="console-button ars-tool" type="button" data-action="demo-skip-auth" disabled>인증 생략하기</button>
         <button id="df-sample" class="console-button primary df-tool" type="button" data-do="sample" disabled>시연 정보 채우기</button>
         <details class="df-tool" id="df-task-picker">
           <summary class="console-button">다른 업무 선택하기</summary>

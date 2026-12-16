@@ -21,7 +21,7 @@
   syncConsoleLayout();
   desktop.addEventListener('change', syncConsoleLayout);
   demoPanel.addEventListener('click', event => {
-    if (demoPanel.matches(':popover-open') && event.target.closest('#demo-fill, #demo-digital-form, a, [data-action="reset"], #demo-result-tools [data-scenario]')) {
+    if (demoPanel.matches(':popover-open') && event.target.closest('#demo-fill, #demo-skip-auth, #demo-digital-form, a, [data-action="reset"], #demo-result-tools [data-scenario]')) {
       demoPanel.hidePopover();
     }
   });

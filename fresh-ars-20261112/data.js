@@ -163,73 +163,48 @@ const auxiliaryServices = [
     return {menus, related, questions};
   }
   function validAmount(v,max) {return /^(?:[1-9]\d*|[1-9]\d{0,2}(?:,\d{3})+)$/.test(v)&&Number(v.replace(/,/g,''))<=max;}
-  // VDNs identify the destinations in the reference table. Queue statuses are demo values.
+  // Keep known VDNs for matching destinations. Queue statuses are demo values.
   const consultationAreas = [
-    {id:'fraud', name:'금융 사기 신고', status:'보통', description:'전자금융사기 예방 및 신고',
+    {id:'fraud', name:'금융사기신고', status:'보통', description:'전자금융사기 예방 및 신고',
       destination:{vdn:'52122', skill:'전자금융사기예방'}},
-    {id:'opening', name:'계좌 개설', status:'보통', description:'비대면 계좌 개설, 계좌 비밀번호 변경, 출금계좌 등록, 한도 제한 해제',
-      destination:{vdn:'52083', skill:'비대면'}},
-    {id:'credentials', name:'아이디/비밀번호 · 인증서', status:'보통', description:'회원 가입, 간편인증·공동인증서, ARS 주문 이용 방법',
-      selectionDescription:'아이디·비밀번호·회원 가입, 간편인증·공동인증서, ARS 주문 이용 방법', topics:[
-      {id:'member', name:'아이디/비밀번호 · 회원 가입', vdn:'52037', skill:'신규계좌', description:'아이디 찾기, 비밀번호 재설정, 회원 가입 절차 문의'},
-      {id:'authentication', name:'간편인증 · 공동인증서', vdn:'52040', skill:'본인확인', description:'간편인증 등록·이용, 공동인증서 발급·갱신 문의'},
-      {id:'ars-order', name:'ARS 주문 이용 방법', vdn:'52051', skill:'ARS이용신청', description:'전화 주문 신청, 주문 비밀번호 설정, 퀵넘버플러스 문의'}
-    ]},
     {id:'orders', name:'주문', status:'보통', description:'국내 주식·K-OTC BB·대체거래소·애프터마켓 주문',
       selectionDescription:'국내 주식, K-OTC BB, 대체거래소·애프터마켓 중 문의할 주문 시장 선택', topics:[
-      {id:'domestic-order', name:'국내 주식 주문', vdn:'52041', skill:'주문', description:'국내 주식 주문 접수 여부와 체결내역 확인'},
+      {id:'domestic-order', name:'국내주식 주문', vdn:'52041', skill:'주문', description:'국내 주식 주문 접수 여부와 체결내역 확인'},
       {id:'kotc-order', name:'K-OTC BB 주문', vdn:'52084', skill:'K-OTCBB', description:'장외주식 주문 접수와 체결내역 확인'},
       {id:'alternate-order', name:'대체거래소 · 애프터마켓 주문', vdn:'52065', skill:'시간외마켓', description:'거래 방법, 주문 접수와 체결내역 확인'}
     ]},
-    {id:'rights', name:'권리 · 증명서', status:'혼잡', description:'공모주 청약, 유상증자, 반대 의사·매수 청구, 증명서 발급',
-      selectionDescription:'공모주 청약·유상증자·반대 의사/매수 청구 또는 증명서 발급 신청·조회', topics:[
-      {id:'corporate-actions', name:'공모주 청약 · 유상증자 · 반대 의사/매수 청구', vdn:'52261', skill:'업무기본', description:'청약 신청, 유상·무상증자 일정, 반대 의사·매수 청구 절차 문의'},
-      {id:'paper-issue', name:'증명서 발급 신청 및 조회', vdn:'52261', skill:'업무기본', description:'증명서 종류, 발급 신청 방법과 신청 내역 조회 문의'}
-    ]},
-    {id:'domestic', name:'국내 주식', status:'보통', description:'국내 주식 계좌, ETF·ETN·코넥스, 입출고, RIA 국내복귀계좌',
-      selectionDescription:'국내 주식 계좌 조회, ETF·ETN·코넥스 문의, 출고, 입고, RIA 국내복귀계좌', topics:[
-      {id:'domestic-account', name:'국내 주식 계좌 조회 문의', vdn:'52064', skill:'업무외주', description:'계좌 잔고와 보유 종목 확인 방법 문의'},
+    {id:'domestic', name:'국내주식', status:'보통', description:'청약·권리, ETF·ETN·코넥스, 미수·신용대출',
+      selectionDescription:'청약·권리, ETF·ETN·코넥스, 미수·신용대출 중 문의할 업무 선택', topics:[
+      {id:'corporate-actions', name:'공모주청약 · 유상증자 · 반대의사/매수청구', vdn:'52261', skill:'업무기본', description:'청약 신청, 유상증자 일정, 반대 의사·매수 청구 절차 문의'},
       {id:'listed-products', name:'ETF/ETN/코넥스 제도 및 계좌 문의', vdn:'52064', skill:'업무외주', description:'ETF·ETN·코넥스 거래 제도와 거래 계좌 관련 문의'},
-      {id:'domestic-outbound', name:'국내 주식 출고', vdn:'52087', skill:'출고방어전담', description:'보유 주식을 다른 계좌로 옮기는 절차와 출고 진행 내역 문의'},
-      {id:'domestic-inbound', name:'국내 주식 입고', vdn:'52086', skill:'입고전담', description:'다른 계좌의 주식을 키움증권 계좌로 가져오는 절차 문의'},
-      {id:'ria-account', name:'RIA 국내복귀계좌', vdn:'52097', skill:'RIA 국내복귀계좌', description:'국내복귀계좌 거래 방법과 계좌 내역 조회 문의'}
+      {id:'credit-policy', name:'미수 · 신용대출 제도 및 조회 문의', vdn:'52064', skill:'업무외주', description:'미수금 조회, 미수 발생 기준과 신용대출 이용 조건 문의'},
+      {id:'credit-servicing', name:'미수 · 신용대출 신청/연장 및 상환 문의', vdn:'52060', skill:'업무심화', description:'신용대출 신청, 만기 연장과 상환 절차 문의'}
     ]},
-    {id:'credit', name:'미수 · 신용대출', status:'혼잡', description:'미수 현황, 신용대출 제도, 연장 및 상환',
-      selectionDescription:'미수·신용대출 제도 또는 대출 연장·상환 문의', topics:[
-      {id:'credit-policy', name:'미수 · 신용대출 제도 문의', vdn:'52064', skill:'업무외주', description:'미수 발생 기준과 신용·대출 이용 조건 문의'},
-      {id:'credit-servicing', name:'미수 · 신용대출 연장 및 상환 문의', vdn:'52060', skill:'업무심화', description:'미수금 상세와 이용 중인 신용·대출의 만기 연장·상환 문의'}
-    ]},
-    {id:'system', name:'화면 문의', status:'보통', description:'화면·차트 설정, 오류, 주문 화면 및 조건검색',
-      selectionDescription:'화면·차트 설정 및 오류, 스탑로스·호가 주문, 조건검색·캐치 등', topics:[
-      {id:'screen-settings', name:'화면 및 차트 설정, 오류 문의', vdn:'52044', skill:'매체외주', description:'영웅문·홈페이지의 화면·차트 설정과 OPEN API 등 이용 오류 문의'},
-      {id:'trading-tools', name:'스탑로스, 호가 주문, 수익률 화면 문의', vdn:'52061', skill:'매체심화', description:'스탑로스·호가 주문 설정, 수익률·시세감시 화면 이용 문의'},
-      {id:'screen-advanced', name:'조건검색, 차트 수식, 자동 감시 주문, 캐치 관련 문의', vdn:'52039', skill:'매체특화전담', description:'조건검색·차트 수식 설정, 자동 감시 주문·캐치 사용 방법 문의'}
-    ]},
-    {id:'overseas', name:'해외 주식', status:'혼잡', description:'해외 주식 거래, 환전, 주문, 계좌 상세 및 외화 RP',
-      selectionDescription:'거래 방법·환전 또는 주문·계좌 상세·외화 RP 문의', topics:[
-      {id:'overseas-trading', name:'해외 주식 거래 방법, 환전 문의', vdn:'52038', skill:'해외외주', description:'해외시장 매매 방법과 환전 절차 문의'},
-      {id:'overseas-account', name:'해외 주식 주문 및 계좌 상세, 외화 RP 문의', vdn:'52062', skill:'해외심화', description:'해외 주식 주문·계좌 내역 조회, 외화 RP 이용 문의'}
-    ]},
-    {id:'products', name:'금융 상품', status:'보통', description:'연금저축·ISA·IRP, 펀드·ELS·채권, 퇴직연금',
+    {id:'overseas', name:'해외주식', status:'혼잡', description:'해외 주식 거래, 환전, 주문, 계좌 상세 및 외화 RP'},
+    {id:'products', name:'금융상품', status:'보통', description:'연금저축·ISA·IRP, 펀드·ELS·채권, 퇴직연금',
       selectionDescription:'연금저축·ISA·IRP 가입, 펀드·ELS·채권 등 계좌 상세, 퇴직연금', topics:[
-      {id:'investment-opening', name:'연금저축 · ISA · IRP 계좌 개설 및 가입 서류', vdn:'52250', skill:'금융상품외주', description:'연금저축·ISA·IRP 가입 절차와 제출할 서류 문의'},
-      {id:'investment-account', name:'펀드 · ELS · 발행어음 · 채권 및 계좌 상세', vdn:'52271', skill:'금융상품심화', description:'펀드·ELS·발행어음·채권 보유 내역과 계좌 상세 조회 문의'},
-      {id:'retirement-account', name:'퇴직연금 · 연금저축 · ISA 및 계좌 상세', vdn:'52063', skill:'퇴직연금', description:'퇴직연금 조회, 연금저축 이전·대체, 일임형 ISA 계좌 문의'}
+      {id:'investment-opening', name:'연금저축 · ISA · IRP 계좌개설 및 가입서류', vdn:'52250', skill:'금융상품외주', description:'연금저축·ISA·IRP 가입 절차와 제출할 서류 문의'},
+      {id:'investment-account', name:'펀드 · ELS · 발행어음 · 채권 및 계좌상세', vdn:'52271', skill:'금융상품심화', description:'펀드·ELS·발행어음·채권 보유 내역과 계좌 상세 조회 문의'},
+      {id:'retirement-account', name:'퇴직연금 · 연금저축 · ISA 및 계좌상세', vdn:'52063', skill:'퇴직연금', description:'퇴직연금 조회, 연금저축 이전·대체, 일임형 ISA 계좌 문의'}
     ]},
-    {id:'derivatives', name:'선물 옵션', status:'원활', description:'국내·해외 선물 옵션, FX 마진, 상품 선물 옵션',
-      selectionDescription:'국내 선물 옵션, 해외 선물 옵션·FX 마진, 상품 선물 옵션', topics:[
-      {id:'domestic-futures', name:'국내 선물 옵션', vdn:'52241', skill:'선물옵션', description:'국내 선물 옵션 거래 방법과 계좌 내역 조회 문의'},
-      {id:'overseas-futures', name:'해외 선물 옵션 · FX 마진', vdn:'52126', skill:'FX해외선옵', description:'해외 선물 옵션·FX 마진 거래 방법과 계좌 내역 조회 문의'},
-      {id:'commodity-futures', name:'상품 선물 옵션', vdn:'52069', skill:'장내파생', description:'상품 선물 옵션 거래 방법과 계좌 내역 조회 문의'}
+    {id:'derivatives', name:'파생상품', status:'원활', description:'선물 옵션, FX 마진, 국내·해외 주식 CFD',
+      selectionDescription:'국내 선물 옵션, 해외상품·FX 마진, 국내·해외 주식 CFD 및 상품 선물 옵션 문의', topics:[
+      {id:'domestic-futures', name:'국내선물옵션', vdn:'52241', skill:'선물옵션', description:'국내 선물 옵션 거래 방법과 계좌 내역 조회 문의'},
+      {id:'overseas-futures', name:'해외상품 · FX마진', vdn:'52126', skill:'FX해외선옵', description:'해외 선물 옵션·FX 마진 거래 방법과 계좌 내역 조회 문의'},
+      {id:'domestic-cfd', name:'국내주식 CFD', vdn:'52047', skill:'국내주식CFD', description:'국내 주식 CFD 거래 방법과 계좌 내역 조회 문의'},
+      {id:'overseas-cfd', name:'해외주식 CFD 및 상품선물옵션', vdn:'52069', skill:'장내파생', description:'해외 주식 CFD와 상품 선물 옵션 거래 및 계좌 내역 조회 문의'}
     ]},
-    {id:'cfd', name:'CFD', status:'원활', description:'국내·해외 주식 CFD 거래 및 계좌 상세',
-      selectionDescription:'국내 주식 CFD 또는 해외 주식 CFD', topics:[
-      {id:'domestic-cfd', name:'국내 주식 CFD', vdn:'52047', skill:'국내주식CFD', description:'국내 주식 CFD 거래 방법과 계좌 내역 조회 문의'},
-      {id:'overseas-cfd', name:'해외 주식 CFD', vdn:'52069', skill:'장내파생', description:'해외 주식 CFD 거래 방법과 계좌 내역 조회 문의'}
-    ]}
+    {id:'opening', name:'계좌개설', status:'보통', description:'비대면 계좌 개설, 계좌 비밀번호 변경, 출금계좌 등록, 한도 제한 해제',
+      destination:{vdn:'52083', skill:'비대면'}},
+    {id:'credentials', name:'아이디/비밀번호 · 인증서', status:'보통', description:'아이디 찾기, 비밀번호 재설정, 간편인증·공동인증서 이용'},
+    {id:'ars-order', name:'ARS 주문 이용방법', status:'보통', description:'전화 주문 신청, 주문 비밀번호 설정, 퀵넘버플러스 이용',
+      destination:{vdn:'52051', skill:'ARS이용신청'}},
+    {id:'system', name:'화면 문의', status:'보통', description:'화면·차트 설정, 오류, 주문 화면 및 조건검색'},
+    {id:'general', name:'증명서 등 일반업무', status:'혼잡', description:'증명서 발급 신청·조회와 계좌 일반 업무',
+      destination:{vdn:'52261', skill:'업무기본'}},
+    {id:'transfer-kyc', name:'이체 및 KYC', status:'보통', description:'이체·출금과 고객확인정보 등록·재수행'},
+    {id:'events', name:'이벤트', status:'보통', description:'이벤트 참여 방법과 혜택 확인'}
   ];
-  const trafficAreas = ['fraud','opening','credentials','domestic','credit','rights','system','overseas','products','derivatives','cfd']
-    .map(id => consultationAreas.find(area => area.id === id));
   const homeNotices = [{
     id:'ipo',
     title:'공모주 청약 일정 안내',
@@ -251,6 +226,6 @@ const auxiliaryServices = [
     demoNote:'시연 계좌에 설정된 출금정지 사유와 해제 방법을 안내합니다.'
   }];
   const demoAccountPins = { '12345678': '1234', '87654321': '1234', '24681357': '12345678' };
-  const data={groups,services,auxiliaryServices,scenarios,service,authStep,search,searchSections,validAmount,homeTrafficStatus:'혼잡',trafficAreas,consultationAreas,homeNotices,demoAccountPins,featureHighlights};
+  const data={groups,services,auxiliaryServices,scenarios,service,authStep,search,searchSections,validAmount,homeTrafficStatus:'혼잡',trafficAreas:consultationAreas,consultationAreas,homeNotices,demoAccountPins,featureHighlights};
   if(typeof module!=='undefined'&&module.exports)module.exports=data;else root.ARSData=data;
 })(typeof window!=='undefined'?window:globalThis);
