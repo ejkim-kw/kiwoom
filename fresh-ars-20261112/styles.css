@@ -194,14 +194,16 @@ button svg{pointer-events:none}
 .search-chatbot-cards{--chatbot-gap:8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--chatbot-gap);margin-top:12px;container-type:inline-size}
 .search-chatbot-card.detail-card{
   --chatbot-accent:#b50073;--chatbot-icon:#f870d2;
-  display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto 1fr;
+  position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto 1fr;
   align-items:start;gap:6px;min-height:calc((100cqi - var(--chatbot-gap)) / 2);
   margin:0;border:0;padding:14px;background:#faeafa;word-break:keep-all;overflow-wrap:anywhere
 }
 .search-chatbot-card:nth-child(2){--chatbot-accent:#3438bd;--chatbot-icon:#7477ff;background:#e9ebff}
 .search-chatbot-card h3,.search-chatbot-card p{grid-column:1 / -1;margin:0}
 .search-chatbot-card h3{font-size:1rem;line-height:1.45}
-.search-chatbot-card h3 span{color:var(--chatbot-accent)}
+.search-chatbot-card h3 button{font:inherit;text-align:left;color:var(--chatbot-accent)}
+.search-chatbot-card h3 button::after{content:"";position:absolute;inset:0;border-radius:inherit}
+.search-chatbot-card:focus-within{outline:2px solid var(--chatbot-accent);outline-offset:2px}
 .search-chatbot-card p{font-size:.875rem;color:var(--muted);line-height:1.5}
 .chatbot-sparkles{align-self:center;width:26px;height:26px;color:var(--chatbot-icon)}
 .chatbot-arrow{width:30px;height:30px;padding:6px;border-radius:50%;background:var(--surface);color:var(--muted)}
@@ -535,6 +537,21 @@ button.traffic-item:active{background:#f6f5ff;border-color:var(--selected)}
 .certificate-record h2{font-size:1.125rem;margin:0;line-height:1.45;overflow-wrap:anywhere}
 .certificate-pages{display:flex;align-items:center;justify-content:center;gap:12px;margin-block:8px 18px;font-variant-numeric:tabular-nums}
 .certificate-pages button:disabled{opacity:.3}
+.lookup-cards{display:grid;gap:12px;min-width:0}
+.lookup-disclosure summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;min-height:44px}
+.lookup-disclosure summary::-webkit-details-marker{display:none}
+.lookup-disclosure summary small{display:block;color:var(--muted);margin-top:4px}
+.lookup-disclosure summary svg{flex:none;width:18px;height:18px}
+.lookup-disclosure[open] summary svg{transform:rotate(180deg)}
+.loan-option label{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-height:44px;cursor:pointer}
+.loan-option label strong{flex:1}
+.loan-option:has(input:checked){border-color:var(--brand)}
+.status-steps{display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:12px 0 0}
+.status-steps li{border-radius:12px;background:var(--surface,#ECEFF5);padding:4px 8px;font-size:.8125rem}
+.status-steps [aria-current="step"]{background:var(--brand);color:#fff}
+.list-row>span.status-badge{flex:0 0 auto;max-width:40%;white-space:normal}
+.lookup-cards legend{margin-bottom:8px}
+.lookup-cards>.detail-card{margin:0}
 .certificate-result .result-icon{background:#efedff;color:var(--brand)}
 .app-shell:has(.certificate-result){display:flex;flex-direction:column}
 .app-shell>.certificate-result{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px var(--gutter)}

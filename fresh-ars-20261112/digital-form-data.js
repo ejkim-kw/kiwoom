@@ -117,6 +117,16 @@
     professionalVariants.push({ id: 'assets-' + id, title: '자산 · ' + title, groups });
   }
 
+  const taxSavingsProofs = [
+    ['disability-card','장애인등록증(복지카드)'], ['disability-certificate','장애인증명서'],
+    ['benefits-card','기초생활수급자증'], ['benefits-certificate','수급자증명서'],
+    ['independence-card','독립유공자(유족)증'], ['independence-certificate','독립유공자(유족)확인원'],
+    ['veteran-card','국가유공자증'], ['veteran-certificate','국가유공자확인원'],
+    ['agent-orange-card','고엽제후유의증환자증'], ['agent-orange-certificate','고엽제후유의증환자확인원'],
+    ['may18-card','5·18민주유공자증'], ['may18-certificate','5·18민주유공자확인원'],
+    ['tax-other','기타 증빙서류']
+  ].map(([id,title]) => documentItem(id,title,'가입 자격에 해당하는 서류를 준비해 주세요.',
+    ['신청인 이름과 자격을 확인할 수 있도록 서류 전체가 보이게 첨부해 주세요.']));
   window.DigitalFormCatalog = [
     {
       id: 'isa', title: 'ISA 서민형 증빙 서류 제출', description: '서민형 가입 자격을 확인할 소득 증빙을 등록합니다.',
@@ -211,6 +221,21 @@
       groups: [all('기타 서류', [documentItem('other-document', '기타 서류', '안내에 따라 사진 또는 파일로 첨부해 주세요.',
         ['안내받은 서류는 사진 또는 PDF 등의 파일로 최대 10개까지 첨부할 수 있습니다.',
           '문서의 가장자리가 잘리지 않고 글자를 읽을 수 있는지 확인해 주세요.'])])]
+    },
+    {
+      id:'tax-savings', title:'비과세종합저축 서류 제출', requestService:'documents-tax-savings',
+      description:'안내받은 가입 자격에 맞는 서류를 한 종류 선택해 주세요.',
+      groups:[{title:'비과세종합저축 가입 자격 증빙', chooseOne:true, documents:taxSavingsProofs}]
+    },
+    {
+      id:'early-career-elb', title:'사회초년생 ELB 서류 제출', requestService:'documents-early-career',
+      description:'안내받은 신청 유형에 맞는 서류를 한 종류 선택해 주세요.',
+      groups:[{title:'사회초년생 ELB 가입 자격 증빙', chooseOne:true, documents:[
+        documentItem('elb-marriage','혼인관계증명서','신혼부부 유형으로 신청할 때 사용합니다.',
+          ['신청인과 혼인 관계를 확인할 수 있도록 누락된 부분 없이 첨부해 주세요.']),
+        documentItem('elb-military','주민등록초본(병역사항 포함)','군인 유형으로 신청할 때 사용합니다.',
+          ['발급 시 병역사항을 포함하고 신청인 이름과 병역 사항이 보이게 첨부해 주세요.'])
+      ]}]
     }
   ];
 

@@ -9,6 +9,10 @@
 #df-main { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; word-break: keep-all; overflow-wrap: anywhere; }
 #df-main:focus { outline: none; }
 #df-actions { position: relative; flex: none; padding: 10px var(--gutter) max(14px, env(safe-area-inset-bottom)); background: white; }
+#df-actions:not([hidden]) .btn { display: flex; align-items: center; justify-content: center; }
+#df-actions .btn+.btn { margin-top: 8px; }
+.df-file-progress { padding: 4px var(--gutter); margin: 0; font-size: .875rem; }
+.df-file-progress progress { display: block; width: 100%; accent-color: var(--brand); }
 .df-section { padding: 24px var(--gutter); }
 .df-section + .df-section { border-top: 6px solid var(--page-canvas); }
 #df-service h1 { margin: 0; font-size: 1.5rem; line-height: 1.4; letter-spacing: -.045em; }

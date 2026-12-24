@@ -28,13 +28,17 @@
     {"id":"certificate-income","group":"papers","original":"금융소득내역서","label":"금융 소득 내역서","level":3,"channels":["app","staff"],"description":"선택한 계좌의 금융 소득 내역서를 신청합니다.","keywords":"증명서 발급 금융 소득 내역서","kind":"certificate","features":["금융소득 조회 연도 선택","고객정보 공개 범위 지정"]},
     {"id":"certificate-bank","group":"papers","original":"은행이체거래내역서","label":"은행 이체 거래 내역서","level":3,"channels":["staff"],"description":"선택한 계좌의 은행 이체 거래 내역서를 신청합니다.","keywords":"증명서 발급 은행 이체 거래 내역서","kind":"certificate","features":["이체·입출금 구분과 외화 포함 여부 선택","조회 기간과 직인 날인 지정"]},
     {"id":"certificate-withholding","group":"papers","original":"원천징수내역서","label":"원천 징수 내역서","level":3,"channels":["app","staff"],"description":"선택한 계좌의 원천 징수 내역서를 신청합니다.","keywords":"증명서 발급 원천 징수 내역서","kind":"certificate","features":["주민등록번호 기준 원천징수 기간 선택","신청 매수와 수령 이메일 확인"]},
-    {"id":"certificate-resident","group":"papers","original":"주민번호별계좌조회","label":"주민번호별 계좌 조회","level":3,"channels":["staff"],"description":"선택한 계좌의 주민번호별 계좌 조회를 신청합니다.","keywords":"증명서 발급 주민번호별 계좌 조회","kind":"certificate","features":["계좌 조회 기준일 선택","고객정보 공개 범위 지정"]},
+    {id:'certificate-account-proof', group:'papers', original:'증권계좌 확인서', label:'증권 계좌 확인서',
+      level:3, channels:['staff'], kind:'certificate', keywords:'증권 계좌 확인서 계좌 증명',
+      description:'선택한 증권계좌의 개설 정보를 확인하는 서류를 신청합니다.',
+      features:['계좌 확인 기준일 선택','고객정보 공개 범위와 직인 날인 지정']},
     {"id":"certificate-foreign-tax","group":"papers","original":"해외주식양도소득내역서","label":"해외 주식 양도 소득 내역서","level":3,"channels":["staff"],"description":"선택한 계좌의 해외 주식 양도 소득 내역서를 신청합니다.","keywords":"증명서 발급 해외 주식 양도 소득 내역서","kind":"certificate","features":["종목별 내역과 조회 연도·분기 선택","신청 매수 지정"]},
     {"id":"certificate-foreign-dividend","group":"papers","original":"해외주식배당입금내역서","label":"해외 주식 배당 입금 내역서","level":3,"channels":["staff"],"description":"선택한 계좌의 해외 주식 배당 입금 내역서를 신청합니다.","keywords":"증명서 발급 해외 주식 배당 입금 내역서","kind":"certificate","features":["배당 입금 조회 연도 선택","직인 날인 여부 지정"]},
     {"id":"certificate-foreign-paid-tax","group":"papers","original":"해외증권원납세액명세서","label":"해외 증권 원납세액 명세서","level":3,"channels":["staff"],"description":"선택한 계좌의 해외 증권 원납세액 명세서를 신청합니다.","keywords":"증명서 발급 해외 증권 원납세액 명세서","kind":"certificate","features":["외국 납부세액 조회 연도 선택","직인 날인 여부 지정"]},
     {"id":"certificate-derivatives-tax","group":"papers","original":"파생상품양도소득세계산명세서","label":"파생상품 양도소득세 계산 명세서","level":3,"channels":["staff"],"description":"선택한 계좌의 파생상품 양도소득세 계산 명세서를 신청합니다.","keywords":"증명서 발급 파생상품 양도소득세 계산 명세서","kind":"certificate","features":["양도소득세 조회 연도 선택","신청 매수와 직인 날인 지정"]},
     {"id":"documents","group":"submission","original":"서민형ISA","label":"서민형 ISA","level":3,"channels":["staff"],"description":"서민형 ISA 가입·만기 연장에 필요한 소득증빙서류를 제출합니다.","keywords":"서민형 ISA 서류 제출","kind":"documents","features":["ISA 신청 내역과 서류 제출 상태 확인","디지털폼으로 연결되는 서류제출 URL 받기"],"formTask":"isa"},
-    {"id":"documents-etp","group":"submission","original":"레버리지ETP","label":"레버리지 ETP","level":3,"channels":["staff"],"description":"다른 증권사의 거래내역으로 레버리지 ETP 거래 경험을 확인합니다.","keywords":"레버리지 ETP 서류 제출","kind":"documents","features":["적격 투자자 등록 신청 상태 확인","타사 거래 확인서 제출 URL 받기"],"formTask":"leverage"},
+    {"id":"documents-etp","group":"submission","original":"국내레버리지ETP","label":"국내 레버리지 ETP","level":3,"channels":["staff"],"description":"타사 거래 확인서로 국내 레버리지 ETP 거래 경험을 확인합니다.","keywords":"레버리지 ETP 서류 제출","kind":"documents","features":["적격 투자자 등록 신청 상태 확인","타사 거래 확인서 제출 URL 받기"],"formTask":"leverage"},
+    {"id":"documents-overseas-etp","group":"submission","original":"해외레버리지ETP","label":"해외 레버리지 ETP","level":3,"channels":["staff"],"description":"타사 거래 확인서로 해외 레버리지 ETP 거래 경험을 확인합니다.","keywords":"해외 레버리지 ETP 서류 제출","kind":"documents","features":["적격 투자자 등록 신청 상태 확인","타사 거래 확인서 제출 URL 받기"],"formTask":"overseas-leverage"},
     {"id":"documents-domestic","group":"submission","original":"국내선물옵션 거래확인서","label":"국내 선물 옵션 거래 확인서","level":3,"channels":["staff"],"description":"국내 선물 옵션 적격 투자자 등록에 필요한 증빙을 제출합니다.","keywords":"국내 선물 옵션 거래 확인서 서류 제출","kind":"documents","features":["국내 선물 옵션 등록 신청 상태 확인","증빙서류 제출 URL 받기"],"formTask":"domestic-futures"},
     {"id":"documents-foreign","group":"submission","original":"해외선물옵션 거래확인서","label":"해외 선물 옵션 거래 확인서","level":3,"channels":["staff"],"description":"해외 선물 옵션 적격 투자자 등록에 필요한 증빙을 제출합니다.","keywords":"해외 선물 옵션 거래 확인서 서류 제출","kind":"documents","features":["해외 선물 옵션 등록 신청 상태 확인","증빙서류 제출 URL 받기"],"formTask":"overseas-futures"},
     {"id":"unpaid","group":"credit","original":"미수금 확인하기","label":"미수금 조회","level":3,"channels":["app","staff"],"description":"현재 계좌에 추가로 입금할 금액이 있는지 확인합니다.","keywords":"미수금 반대매매","kind":"unpaid","features":["미수금과 입금 필요 금액 조회","미수금 처리 상태 확인"]},
@@ -66,10 +70,6 @@
   };
   const services = rows.map(s=>({...s,faq:faq[s.id]||null,faqTopics:s.id==='ipo'?{schedule:0,history:3}:null}));
 const auxiliaryServices = [
-    {id:'certificate-account-proof', group:'papers', original:'증권계좌 확인서', label:'증권 계좌 확인서',
-      level:3, channels:['staff'], kind:'certificate', keywords:'증권 계좌 확인서 계좌 증명',
-      description:'선택한 증권계좌의 개설 정보를 확인하는 서류를 신청합니다.',
-      features:['계좌 확인 기준일 선택','고객정보 공개 범위와 직인 날인 지정']},
     {
       id:'password-change', group:'personal', original:'비밀번호 바꾸기', label:'비밀번호 재설정',
       level:1, channels:['app','staff'], kind:'password-guide',
@@ -81,8 +81,30 @@ const auxiliaryServices = [
       ]
     },
     {"id":"documents-derivatives","group":"submission","original":"파생상품 서류제출하기","label":"파생상품 서류 제출","level":3,"channels":["staff"],"description":"국내 또는 해외 선물 옵션 적격 투자자 등록에 필요한 증빙을 제출합니다.","keywords":"파생상품 선물 옵션 서류 제출","kind":"documents","features":["제출할 시장 선택","거래 확인서 등 증빙서류 제출 URL 받기"]},{"id":"documents-supplement","group":"submission","original":"보완서류 제출","label":"비대면 업무 보완 서류 제출","level":3,"channels":["staff"],"description":"비대면 신청에서 보완을 요청한 서류를 확인합니다.","keywords":"비대면 보완","kind":"documents","features":["보완 요청 사유와 대상 서류 확인","보완 서류 제출 URL 받기"],"formTask":"supplement"}];
-  const scenarios = [["비밀번호 바꾸기","lock","password-change"],["이름 주민번호 바꾸기","edit","name-change"],["비대면 접수 내역 보기","monitor","applications"],["증명서 신청 내역 보기","document","certificate-history"],["장기 미사용 풀기","person","dormant"],["서민형 ISA 서류 제출하기","edit","documents"],["레버리지 ETP 서류 제출하기","chart","documents-etp"],["파생상품 서류 제출하기","document","documents-derivatives"],["신용/대출 만기 연장","coin","extension"],["신용/대출 현금 상환","wallet","repayment"],["잘못 보낸 돈 돌려받기","wallet","mistake"]];
+  const scenarios = [
+    ['비밀번호 바꾸기','lock','password-change'],
+    ['이름 주민번호 바꾸기','edit','name-change'],
+    ['비대면 접수 내역 보기','monitor','applications'],
+    ['증명서 신청 내역 보기','document','certificate-history'],
+    ['장기 미사용 풀기','person','dormant'],
+    ['서민형 ISA 서류 제출하기','edit','documents'],
+    ['국내 레버리지 ETP 서류 제출하기','chart','documents-etp'],
+    ['해외 레버리지 ETP 서류 제출하기','chart','documents-overseas-etp'],
+    ['국내 파생상품 서류 제출하기','document','documents-domestic'],
+    ['해외 파생상품 서류 제출하기','document','documents-foreign'],
+    ['신용/대출 만기 연장','coin','extension'],
+    ['신용/대출 현금 상환','wallet','repayment'],
+    ['잘못 보낸 돈 돌려받기','wallet','mistake']
+  ];
   auxiliaryServices.push({
+    id:'documents-tax-savings', group:'submission', label:'비과세종합저축 서류 제출', level:2, channels:['staff'],
+    description:'휴대폰을 인증하고 가입 신청 내역과 서류 제출 대상을 확인합니다.',
+    kind:'documents', formTask:'tax-savings', features:['제출 대상 확인','가입 자격별 증빙서류 등록']
+  },{
+    id:'documents-early-career', group:'submission', label:'사회초년생 ELB 서류 제출', level:2, channels:['staff'],
+    description:'휴대폰을 인증하고 가입 신청 내역과 서류 제출 대상을 확인합니다.',
+    kind:'documents', formTask:'early-career-elb', features:['제출 대상 확인','신청 유형별 증빙서류 등록']
+  },{
     id: 'withdrawal-status', group: 'transfer', original: '출금정지풀기', label: '출금 정지 사유 및 해제 방법',
     level: 3, channels: ['app', 'staff'], keywords: '입출금이 안돼요 거래 중지 출금 제한',
     description: '본인인증 후 내 계좌의 출금정지 사유를 확인해 주세요.\n해제 가능한 제한은 여기서 바로 풀 수 있습니다.',
@@ -114,7 +136,6 @@ const auxiliaryServices = [
     'certificate-income': [['금융소득 조회 연도'], ['고객정보 공개 범위']],
     'certificate-bank': [['이체·입출금 구분', '외화 포함 여부'], ['조회 기간', '직인 날인']],
     'certificate-withholding': [['주민등록번호 기준', '원천징수 기간'], ['신청 매수', '수령 이메일']],
-    'certificate-resident': [['계좌 조회 기준일'], ['고객정보 공개 범위']],
     'certificate-foreign-tax': [['종목별 내역', '조회 연도·분기'], ['신청 매수']],
     'certificate-foreign-dividend': [['배당 입금 조회 연도'], ['직인 날인 여부']],
     'certificate-foreign-paid-tax': [['외국 납부세액', '조회 연도'], ['직인 날인 여부']],
@@ -122,6 +143,9 @@ const auxiliaryServices = [
     'certificate-account-proof': [['계좌 확인 기준일'], ['고객정보 공개 범위', '직인 날인']],
     documents: [['ISA 신청 내역', '서류 제출 상태'], ['디지털폼', '서류제출 URL']],
     'documents-etp': [['적격 투자자 등록', '신청 상태'], ['타사 거래 확인서', '제출 URL']],
+    'documents-overseas-etp': [['적격 투자자 등록', '신청 상태'], ['타사 거래 확인서', '제출 URL']],
+    'documents-tax-savings': [['제출 대상'], ['가입 자격별', '증빙서류']],
+    'documents-early-career': [['제출 대상'], ['신청 유형별', '증빙서류']],
     'documents-domestic': [['국내 선물 옵션', '신청 상태'], ['증빙서류', '제출 URL']],
     'documents-foreign': [['해외 선물 옵션', '신청 상태'], ['증빙서류', '제출 URL']],
     'documents-derivatives': [['제출할 시장'], ['거래 확인서', '제출 URL']],
@@ -226,6 +250,28 @@ const auxiliaryServices = [
     demoNote:'시연 계좌에 설정된 출금정지 사유와 해제 방법을 안내합니다.'
   }];
   const demoAccountPins = { '12345678': '1234', '87654321': '1234', '24681357': '12345678' };
-  const data={groups,services,auxiliaryServices,scenarios,service,authStep,search,searchSections,validAmount,homeTrafficStatus:'혼잡',trafficAreas:consultationAreas,consultationAreas,homeNotices,demoAccountPins,featureHighlights};
+  const applicationSamples = [
+    {id:'closure', label:'계좌 폐쇄', records:[
+      {number:'NA-000101', date:'2026.12.22 14:20', status:'접수 완료'},
+      {number:'NA-000098', date:'2026.12.21 09:40', status:'처리 완료', completed:'2026.12.22 09:15'}]},
+    {id:'pin-reset', label:'계좌 비밀번호 재설정', records:[
+      {number:'NA-000103', date:'2026.12.22 15:30', status:'보완 요청', supplement:'identity'}]},
+    {id:'mobile-otp', label:'모바일 OTP 발급', records:[
+      {number:'NA-000104', date:'2026.12.23 09:30', status:'처리 중'}]},
+    {id:'bank-link', label:'출금계좌 등록', records:[
+      {number:'NA-000105', date:'2026.12.23 11:10', status:'보완 요청', supplement:'documents'}]},
+    {id:'real-name', label:'온라인계좌 실명확인', records:[
+      {number:'NA-000106', date:'2026.12.23 14:00', status:'처리 완료', completed:'2026.12.24 09:30'}]}
+  ];
+  const outboundSamples = {
+    '12345678':[
+      {number:'OUT-000201', date:'2026.12.23 14:20', code:'005930', stock:'삼성전자', quantity:'5주', firm:'미래에셋증권', recipient:'김*움', account:'43**-**01', reason:'잔고 통합', status:'출고 완료'},
+      {number:'OUT-000199', date:'2026.12.22 10:30', code:'000660', stock:'SK하이닉스', quantity:'2주', firm:'삼성증권', recipient:'김*움', account:'56**-**02', reason:'계좌 이전', status:'처리 중'}
+    ],
+    '87654321':[
+      {number:'OUT-000203', date:'2026.12.24 09:45', code:'005930', stock:'삼성전자', quantity:'3주', firm:'신한투자증권', recipient:'김*움', account:'61**-**03', reason:'잔고 통합', status:'접수 완료'}
+    ]
+  };
+  const data={groups,services,auxiliaryServices,scenarios,service,authStep,search,searchSections,validAmount,homeTrafficStatus:'혼잡',trafficAreas:consultationAreas,consultationAreas,homeNotices,demoAccountPins,featureHighlights,applicationSamples,outboundSamples};
   if(typeof module!=='undefined'&&module.exports)module.exports=data;else root.ARSData=data;
 })(typeof window!=='undefined'?window:globalThis);

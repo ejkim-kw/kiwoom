@@ -7,12 +7,11 @@
     'certificate-income': ['year'],
     'certificate-bank': ['transferKind', 'direction', 'currency', 'startDate', 'endDate', 'copies', 'seal'],
     'certificate-withholding': ['startDate', 'endDate', 'copies'],
-    'certificate-derivatives-tax': ['year', 'copies', 'seal'],
-    'certificate-foreign-tax': ['byStock', 'year', 'quarter', 'copies'],
     'certificate-account-proof': ['date', 'seal'],
+    'certificate-foreign-tax': ['byStock', 'year', 'quarter', 'copies'],
     'certificate-foreign-dividend': ['year', 'seal'],
     'certificate-foreign-paid-tax': ['year', 'seal'],
-    'certificate-resident': ['date']
+    'certificate-derivatives-tax': ['year', 'copies', 'seal']
   };
   const fields = {
     language: {label:'발급 언어', choices:['국문', '영문']},

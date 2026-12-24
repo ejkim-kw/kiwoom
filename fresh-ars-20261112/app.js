@@ -8,6 +8,7 @@
   const profileEmail = 'kiwoom.kim@example.com';
   const demoIncomingPhone = '01012345678';
   const menuChipLimit = 5;
+  const popularChipLimit = 3;
   const searchAgeGroupKey = 'fresh-ars-20261112-search-age-group';
   const recommendedMenuTitle = '추천 인기메뉴';
   const popularMenu = [
@@ -21,6 +22,7 @@
   const loanAmountUnit = 10_000;
   const saleLoanRates = {threshold:20_000_000, atOrBelow:0.0585, above:0.0735};
   const demoLoanRepaymentDays = 2;
+  const demoDocumentLinkLifetime = 7 * 86_400_000;
   const formatAnnualRate = rate => `연 ${(rate * 100).toFixed(2)}%`;
   const formatWon = amount => `${amount.toLocaleString('ko-KR')}원`;
   const demoAccounts = [
@@ -29,6 +31,8 @@
     { id: '24681357', name: '연금저축', number: '2468-1357', bank: '우리은행', bankTail: '03579', loginId: 'kwkim03', inactiveId: false, kycComplete: true, kycRenewalRequired: true, returned: true, unpaidAmount: 150_000, saleCollateralLimit: 0 }
   ];
   const S={auth:{phone:false,account:false},phone:{},sms:{issued:0,attempts:0},accounts:[],selectedAccount:'',authStartedFor:null,accountAttempts:0,expanded:null,query:'',menuQuery:'',drafts:{},files:{},records:[],outcomes:{},review:null,unlocked:new Set(),endReason:null,large:false,recent:[],returnFocus:null,modalContext:null};
+  let authScenario = 'ready';
+  let accountLookupTimer = null;
   let searchAgeGroup = null;
   try {
     const storedGroup = localStorage.getItem(searchAgeGroupKey);
@@ -387,14 +391,20 @@
   }
 
   function popularChips() {
-    return popularMenu.slice(0, menuChipLimit).map(item =>
+    return popularMenu.slice(0, popularChipLimit).map(item =>
       `<button type="button" class="chip" data-action="${item.action}" data-id="${item.id}"${item.action === 'connect-skill' ? ' aria-haspopup="dialog"' : ''}>${E(item.label)}</button>`).join('');
   }
+  const chatbots = {
+    work:{title:'AI 업무 챗봇', description:'신청 및 서비스 업무를 안내합니다.'},
+    investment:{title:'AI 투자 챗봇', description:'주식과 투자 상품을 안내합니다.'}
+  };
   function searchChatbots() {
-    return `<section class="search-discovery search-chatbots"><h2>${icon('chatbot')}챗봇 추천</h2><div class="search-chatbot-cards">
-      <article class="detail-card search-chatbot-card">${icon('sparkles','chatbot-sparkles')}${icon('arrow','chatbot-arrow')}<h3>AI <span>업무</span> 챗봇</h3><p>각종 신청 및 기타 서비스<wbr>에 관해 물어보세요</p></article>
-      <article class="detail-card search-chatbot-card">${icon('sparkles','chatbot-sparkles')}${icon('arrow','chatbot-arrow')}<h3>AI <span>투자</span> 챗봇</h3><p>주식 및 투자 상품에 관한 내용을 물어보세요</p></article>
-    </div></section>`;
+    const cards = Object.entries(chatbots).map(([id, item]) => `
+      <article class="detail-card search-chatbot-card">${icon('sparkles','chatbot-sparkles')}${icon('arrow','chatbot-arrow')}
+        <h3><button type="button" data-action="chatbot" data-id="${id}" aria-haspopup="dialog">${E(item.title)}</button></h3>
+        <p>${E(item.description)}</p>
+      </article>`).join('');
+    return `<section class="search-discovery search-chatbots"><h2>${icon('chatbot')}챗봇 추천</h2><div class="search-chatbot-cards">${cards}</div></section>`;
   }
   function ageGroupSuggestions() {
     if (searchAgeGroup === null) return '';
@@ -637,8 +647,20 @@
     {title: '개인(신용)정보 수집·이용 필수동의서 (고객여부식별용)'}
   ];
   const phoneLockMessage = '인증번호를 3회 잘못 입력했어요. 전체 메뉴에서 상담원 연결을 선택해 주세요.';
+  function authExceptionPage(service) {
+    if (accountLookupTimer !== null) {
+      return `${top(service.label)}<main id="main" class="content">
+        <div class="empty-state" role="status">${icon('shield')}<h2>계좌 상태를 확인하고 있습니다</h2><p>잠시만 기다려 주세요.</p></div>
+      </main>`;
+    }
+    return `${top(service.label)}<main id="main" class="content with-actions">
+      <div class="empty-state">${icon('empty')}<h2>인증할 수 있는 계좌가 없습니다</h2>
+        <p>영웅문S#에서 계좌를 개설할 수 있습니다. 이미 계좌가 있다면 상담원에게 문의해 주세요.</p></div>
+      </main>${sticky(btn('영웅문S#에서 계좌 개설하기', 'no-account-app') + staffContactLink(service))}`;
+  }
   function authPage(s, step, title = s.label, switching = false) {
     const phone = step === 'phone';
+    if (!phone && (accountLookupTimer !== null || authScenario === 'no-accounts' && !S.accounts.length)) return authExceptionPage(s);
     const review = phone && !S.sms.issued && phoneReady(phoneErrors(S.phone));
     const verifiedOnly = switching && S.accounts.every(account => account.verified);
     const progress = verifiedOnly ? '' : steps(!phone, s.level);
@@ -695,6 +717,64 @@
     return amountCard('미수금', unpaid.toLocaleString('ko-KR'), [
       ['계좌', account?.number || ''], ['조회 기준', '현재 계좌 정보'], ['처리 상태', unpaid ? '입금 필요' : '미수금 없음']
     ]);
+  }
+  function unpaidDetails(account) {
+    const total = account?.unpaidAmount ?? 0;
+    if (!total) return '';
+    const amounts = [total - Math.floor(total/3), Math.floor(total/3)];
+    return `<section class="detail-card"><h2>반대매매 현황</h2>
+      ${facts([['연체료','1,250원'],['반대매매 대상 금액',formatWon(total)],['최종 매도 금액','0원']])}
+    </section><div class="lookup-cards">${amounts.map((amount,i) => `<article class="detail-card">
+      <h2>${i === 0 ? '삼성전자' : 'SK하이닉스'}</h2>${facts([['발생일',i === 0 ? '2026.12.23' : '2026.12.22'],['미수금',formatWon(amount)]])}
+    </article>`).join('')}</div>${demoNote('미수 세부 내역과 반대매매 현황은 시연용 숫자입니다.')}`;
+  }
+  const loanExamples = [
+    {id:'loan-1', stock:'삼성전자', balance:1_000_000, quantity:14, interest:4_200, opened:'2026.09.25', maturity:'2026.12.24', renewed:'2027.03.24'},
+    {id:'loan-2', stock:'SK하이닉스', balance:800_000, quantity:8, interest:3_200, opened:'2026.10.05', maturity:'2027.01.04', renewed:'2027.04.04'},
+    {id:'loan-3', stock:'키움증권', balance:250_000, quantity:2, interest:1_100, opened:'2026.09.02', maturity:'2026.12.24', renewed:null}
+  ];
+  function availableCredit() {
+    if (!S.selectedAccount || S.selectedAccount === '24681357') return [];
+    const extensions = historyRecords('extension');
+    const repayments = historyRecords('repayment');
+    const samples = S.selectedAccount === '12345678' ? loanExamples : loanExamples.slice(1,2);
+    const deposit = 1_500_000 - repayments.reduce((total,record) => total + (record.creditAmount || 0),0);
+    return samples.map(loan => {
+      const extended = extensions.some(record => record.loanId === loan.id);
+      const repaid = repayments.filter(record => record.loanId === loan.id)
+        .reduce((total,record) => total + (record.creditAmount || 0),0);
+      const balance = Math.max(0,loan.balance - repaid);
+      const maximum = Math.min(balance,deposit);
+      return {...loan, balance, deposit, maximum, extended};
+    }).filter(loan => loan.balance > 0);
+  }
+  function creditPosition(service, id) {
+    const eligible = availableCredit().filter(loan => service.id === 'extension' ? loan.renewed && !loan.extended : loan.maximum > 0);
+    return id ? eligible.find(loan => loan.id === id) : eligible[0];
+  }
+  function creditFields(service, draft) {
+    const extension = service.id === 'extension';
+    const chosen = creditPosition(service,draft.loan) ?? creditPosition(service);
+    const loans = availableCredit();
+    const choices = loans.map(loan => {
+      const eligible = Boolean(creditPosition(service,loan.id));
+      const badge = extension ? loan.extended ? '연장 완료' : eligible ? '연장 가능' : '연장 불가' : eligible ? '상환 가능' : '상환 불가';
+      const rows = [['대출 잔액',formatWon(loan.balance)],['대출일',loan.opened],['만기일',loan.extended ? loan.renewed : loan.maturity]];
+      if (extension && eligible) rows.push(['연장 후 만기일',loan.renewed]);
+      if (!extension) rows.push(['신용 구분','자기융자'],['신용·담보 수량',`${loan.quantity}주`],
+        ['이자·대주 이용료',formatWon(loan.interest)],['상환 가능 금액',formatWon(loan.maximum)]);
+      return `<div class="detail-card loan-option"><label><input type="radio" name="loan" value="${loan.id}"
+        ${chosen?.id === loan.id ? 'checked' : eligible ? '' : 'disabled'}><strong>${E(loan.stock)}</strong>
+        <span class="status-badge ${eligible ? 'success' : 'warning'}">${badge}</span></label>${facts(rows)}</div>`;
+    }).join('');
+    if (!loans.length) return '<div class="empty-state"><h2>조회된 신용대출 잔고가 없습니다</h2><p>다른 계좌를 선택해 주세요.</p></div>';
+    const amount = !extension && chosen ? `${facts([['예수금',formatWon(chosen.deposit)],['상환 가능 금액',formatWon(chosen.maximum)]])}
+      ${field('amount','상환 금액',{inputmode:'numeric',placeholder:'상환할 금액을 입력해 주세요',hint:'상환 가능 금액 이내로 입력해 주세요.'})}
+      <button type="button" class="text-button" data-action="full-amount">전액 입력하기</button>` : '';
+    return `<fieldset class="lookup-cards"><legend class="field-label">${extension ? '연장할 대출' : '상환할 대출'}</legend>${choices}</fieldset>
+      ${amount}${chosen ? check('agree',extension ? '연장 내용을 확인했습니다.' : '상환 금액과 계좌 정보를 확인했습니다.',draft.agree) :
+        callout(extension ? '연장할 수 있는 대출이 없습니다.' : '상환에 사용할 수 있는 예수금이 없습니다.','warning')}
+      ${demoNote('대출 잔고, 이자, 만기일과 신청 결과는 시연 데이터입니다.')}`;
   }
   function maximumSaleCollateralAmount(account) {
     return Math.floor(account.saleCollateralLimit / loanAmountUnit) * loanAmountUnit;
@@ -793,9 +873,10 @@
   }
   function identityChangePage(service, stage) {
     const account = selectedAccount();
+    if (stage === 'history' || stage === 'history-sample') return identityHistory(stage === 'history-sample');
     const outcome = S.outcomes[service.id];
     if (stage === 'link' && outcome?.linkIssued && canRequestIdentityLink(account, outcome.change)) {
-      return documentLinkResult(service, digitalFormURL('rename', outcome.change));
+      return documentLinkResult(service, digitalFormURL('rename', {change:outcome.change, issuedAt:outcome.issuedAt}));
     }
     // A link result may be opened again after its session data has been cleared.
     if (!currentIdentityKind()) history.replaceState(null, '', '#/service/name-change');
@@ -823,7 +904,29 @@
       <fieldset class="certificate-segment identity-kind-options">
         <legend class="field-label">변경 항목</legend><div>${choices}</div>
       </fieldset>
-      ${checks}${body}${assistance}</main>`;
+      ${checks}${body}
+      <div class="work-actions">${btn('변경 신청 내역 확인하기','identity-history','','secondary')}</div>${assistance}</main>`;
+  }
+  const identityStatuses = ['서류 등록','접수 완료','처리 중','보완 처리 중','제출 완료'];
+  function identityHistory(sample) {
+    const kind = history.state?.identityKind;
+    const label = Object.hasOwn(identityKinds,kind) ? identityKinds[kind] : '변경';
+    const records = historyRecords('identity-change').filter(record => !kind || record.change === kind);
+    const entries = sample ? [
+      {number:'CH-000105', date:'2026.12.24 09:30', status:'보완 처리 중'},
+      {number:'CH-000092', date:'2026.12.18 10:00', status:'제출 완료'}
+    ] : records;
+    const cards = entries.map(record => {
+      const statusIndex = identityStatuses.indexOf(record.status);
+      return `<article class="record"><div class="record-head"><h2>${E(label)} 신청</h2><span class="status-badge">${E(record.status)}</span></div>
+        ${facts([['신청번호',record.number],['신청일시',record.date]])}
+        <ol class="status-steps" aria-label="처리 단계">${identityStatuses.map((status,i) => `<li${i === statusIndex ? ' aria-current="step"' : ''}>${E(status)}</li>`).join('')}</ol>
+      </article>`;
+    }).join('');
+    return `${top('변경 신청 내역')}${currentAccountCard()}<main id="main" class="content with-actions">
+      ${cards || '<div class="empty-state"><h2>변경 신청 내역이 없습니다</h2><p>선택한 계좌의 신청 내역을 확인했습니다.</p></div>'}
+      ${demoNote('처리 상태는 시연 데이터입니다. 디지털폼의 처리 결과와 연동되지 않습니다.')}
+      </main>${sticky(staffContactLink(D.service('name-change')) + btn('확인하기','home'))}`;
   }
   function requestIdentityLink(service, form) {
     const kind = currentIdentityKind();
@@ -849,19 +952,90 @@
         showError('사인코리아 정보제공에 동의해 주세요.', 'signConsent', form); return;
       }
     }
-    S.outcomes[service.id] = {linkIssued:true, change:kind};
+    const existing = historyRecords('identity-change').some(record => record.change === kind && record.status === '서류 등록');
+    if (!existing) {
+      S.records.push({accountId:S.selectedAccount, family:'identity-change', change:kind,
+        number:`CH-${String(S.records.length+1).padStart(6,'0')}`, date:demoDateTime(), status:'서류 등록'});
+    }
+    S.outcomes[service.id] = {linkIssued:true, change:kind, issuedAt:Date.now()};
     go(`service/${service.id}/link`);
   }
   function formBody(s){const d=S.drafts[s.id]||{};switch(s.kind||s.id){
-    case 'mistake':return `${callout('반환 신청 접수 후 사실관계 확인이 필요합니다. 접수가 반환 완료를 뜻하지 않습니다.','warning')}${field('transaction','송금 내역',{options:['2026.11.10 · 국민은행 · 300,000원','2026.11.09 · 국민은행 · 100,000원']})}${field('amount','반환 요청 금액',{inputmode:'numeric',placeholder:'원 단위 입력',hint:'선택한 송금액 이내로 입력해 주세요.'})}${field('reason','신청 사유',{options:['계좌번호 착오','금액 착오','중복 송금']})}${check('agree','신청 내역과 반환 절차를 확인했습니다.',d.agree)}`;
+    case 'mistake':return transferReturnFields(d);
     case 'certificate':return certificateFields(s,d);
-    case 'extension':return `<div class="detail-card"><div class="card-top"><h2>신용융자</h2><span class="status-badge">연장 가능</span></div>${facts([['대출금액','1,000,000원'],['현재 만기일','2026.11.20'],['연장 후 만기일','2027.02.18']])}</div>${demoNote('실제 연장 가능 여부·기간·금리는 심사와 거래 조건 확인이 필요합니다. 위 정보는 화면 확인용 가상값입니다.')}${check('agree','연장 내용을 확인했습니다.',d.agree)}`;
-    case 'repayment':return `${amountCard('상환 가능 금액','1,000,000',[['예수금','1,500,000원'],['대출 잔액','1,000,000원']])}${field('amount','상환 금액',{inputmode:'numeric',placeholder:'상환할 금액을 입력해 주세요',hint:'상환 가능 금액 이내로 입력해 주세요.'})}<button type="button" class="text-button" data-action="full-amount">전액 입력하기</button>${check('agree','상환 금액과 계좌 정보를 확인했습니다.',d.agree)}`;
+    case 'extension': case 'repayment': return creditFields(s,d);
     default:return '';
   }}
   const actionLabels={mistake:'반환 신청하기',certificate:'증명서 신청하기',extension:'만기 연장하기',repayment:'현금 상환하기'};
-  function workForm(s){return `<form id="work-form" data-id="${s.id}" novalidate>${formBody(s)}<button class="btn" type="submit">${s.kind === 'certificate' ? '증명서 신청하기' : '입력 내용 확인하기'}</button></form>`;}
+  const returnReasons = ['계좌번호 착오','금액 착오','중복 송금','기타'];
+  const returnBanks = ['KB국민은행','IBK기업은행','NH농협은행','KDB산업은행','Sh수협은행','신한은행','우리은행','우체국','하나은행','한국씨티은행','SC제일은행'];
+  const returnSecurities = ['키움증권','KB증권','교보증권','대신증권','메리츠증권','미래에셋증권','부국증권','삼성증권','상상인증권','신영증권','신한투자증권'];
+  function withdrawalTransfers() {
+    if (!S.selectedAccount || S.selectedAccount === '24681357') return [];
+    const count = S.selectedAccount === '12345678' ? 12 : 2;
+    return Array.from({length:count},(_,i) => {
+      const internal = i === 1 || i === 5;
+      return { id:`transfer-${i+1}`, type:internal ? 'internal' : 'external',
+        firm:internal ? '키움증권' : returnBanks[i % returnBanks.length],
+        account:`000000${String(i+1).padStart(4,'0')}`, date:`2026.12.${24-i}`, amount:300_000-i*20_000 };
+    });
+  }
+  function returnTransfer(stage = route().stage) {
+    return withdrawalTransfers().find(transfer => transfer.id === stage);
+  }
+  function transferReturnPage(stage) {
+    const entry = returnTransfer(stage);
+    if (entry) return workForm(D.service('mistake'));
+    const external = ['external','external-all'].includes(stage);
+    const internal = ['internal','internal-all'].includes(stage);
+    if (!external && !internal) return `<p class="lead">잘못 송금한 계좌의 유형을 선택해 주세요.</p><div class="page-list">
+      <button class="list-row" type="button" data-action="return-list" data-id="external"><span>타 금융기관 계좌</span>${chevron()}</button>
+      <button class="list-row" type="button" data-action="return-list" data-id="internal"><span>다른 사람의 키움증권 계좌</span>${chevron()}</button>
+      </div>`;
+    const transfers = withdrawalTransfers().filter(transfer => transfer.type === (external ? 'external' : 'internal')).slice(0,20);
+    const showCount = stage.endsWith('-all') ? 20 : 5;
+    const submitted = historyRecords('mistake').map(record => record.transactionId);
+    const rows = transfers.slice(0,showCount).map(transfer => `<article class="detail-card">
+      <div class="card-top"><h2>${E(transfer.firm)}</h2>${submitted.includes(transfer.id) ? '<span class="status-badge">반환 신청 접수</span>' : ''}</div>
+      ${facts([['수취 계좌','****'+transfer.account.slice(-4)],['이체일',transfer.date],['이체 금액',formatWon(transfer.amount)]])}
+      ${submitted.includes(transfer.id) ? '' : btn('이 송금 내역 선택하기','return-transaction',`data-id="${transfer.id}" data-list="${stage}"`,'secondary')}</article>`).join('');
+    return `<h2 class="section-heading">최근 출금 내역</h2><div class="lookup-cards">${rows ||
+      '<div class="empty-state"><p>선택한 계좌에 해당하는 송금 내역이 없습니다.</p></div>'}
+      ${transfers.length > showCount ? btn('출금 내역 더보기','return-list',`data-id="${external ? 'external-all' : 'internal-all'}"`,'secondary') : ''}</div>`;
+  }
+  function transferReturnFields(draft) {
+    const transfer = returnTransfer();
+    if (!transfer || historyRecords('mistake').some(record => record.transactionId === transfer.id)) return '<p>다른 출금 내역을 선택해 주세요.</p>';
+    const internal = transfer.type === 'internal';
+    const firms = draft.firmType === '증권사' ? returnSecurities : returnBanks;
+    const other = draft.reason === '기타';
+    return `<section class="detail-card"><h2>선택한 송금 내역</h2>
+      ${facts([['이체일',transfer.date],['이체 금액',formatWon(transfer.amount)]])}</section>
+      <input type="hidden" name="source" value="${E(transfer.id)}">
+      ${field('phone','연락 가능한 휴대폰 번호',{inputmode:'tel',maxlength:13})}
+      ${internal ? '<input type="hidden" name="firm" value="키움증권">' :
+        `${field('firmType','금융기관 구분',{options:['은행','증권사'],value:draft.firmType || '은행'})}
+        ${field('firm','은행 또는 증권사',{options:firms,value:draft.firm ?? transfer.firm})}`}
+      ${field('recipient','수취 계좌',{inputmode:'numeric',maxlength:20,value:draft.recipient ?? transfer.account})}
+      ${field('amount','반환 요청 금액',{inputmode:'numeric',value:draft.amount ?? String(transfer.amount),hint:'선택한 송금액 이내로 입력해 주세요.'})}
+      ${field('reason','신청 사유',{options:returnReasons})}
+      ${other ? field('reasonDetail','기타 사유',{maxlength:120}) : ''}
+      ${callout('담당자가 접수 내용을 확인한 뒤 반환 여부를 안내합니다.','warning')}
+      ${check('agree','신청 내역과 반환 절차를 확인했습니다.',draft.agree)}`;
+  }
+  function workForm(s){
+    const reviewable = s.id === 'mistake' ? Boolean(returnTransfer() && !historyRecords('mistake').some(record => record.transactionId === route().stage)) :
+      !['extension','repayment'].includes(s.id) || Boolean(creditPosition(s));
+    return `<form id="work-form" data-id="${s.id}" novalidate>${formBody(s)}
+      ${reviewable ? `<button class="btn" type="submit">${s.kind === 'certificate' ? '증명서 신청하기' : '입력 내용 확인하기'}</button>` : ''}</form>`;
+  }
   function historyRecords(type){return S.records.filter(x=>x.accountId===S.selectedAccount&&(x.family||x.type)===type);}
+  function demoDateTime(at = Date.now()) {
+    return new Intl.DateTimeFormat('sv-SE', {
+      timeZone:'Asia/Seoul', year:'numeric', month:'2-digit', day:'2-digit',
+      hour:'2-digit', minute:'2-digit', hourCycle:'h23'
+    }).format(at).replaceAll('-','.');
+  }
   function certificateCatalog() {
     const links = certificates.catalog.map(id => {
       const service = D.service(id);
@@ -883,7 +1057,8 @@
       const control = field(name, spec.label + (spec.unit ? ' (' + spec.unit + ')' : ''), {...spec, value});
       return name === 'purposeDetail' ? `<div class="certificate-purpose-detail">${control}</div>` : control;
     });
-    const notice = service.id === 'certificate-withholding' ? ' 주민등록번호를 기준으로 신청합니다.' : '';
+    const notice = service.id === 'certificate-withholding' ? ' 주민등록번호를 기준으로 신청합니다.' :
+      service.id === 'certificate-trades' ? ' 신청 기간에 오늘이 포함되면 당일 출금·출고가 제한될 수 있습니다.' : '';
     return `<p class="lead">등록된 이메일로 증명서를 받습니다.${notice}</p>
       <input type="hidden" name="document" value="${E(service.label)}">${controls.join('')}`;
   }
@@ -905,24 +1080,50 @@
       input.closest('.field').querySelector('.field-label').textContent = input.required ? '영문명' : '영문명 (선택)';
     }
   }
+  function certificateExamples() {
+    return [
+      ['잔고 증명서','접수 완료','국문'],
+      ['거래 내역서','처리 중','국문'],
+      ['잔고 증명서','발급 완료','영문']
+    ].map(([label,status,language],i) => ({
+      label,status,number:`CERT-00000${i+1}`, createdAt:Date.now()-i*86_400_000,
+      items:[['증권계좌번호',accountNumber()],['신청 구분',language],['신청 매수','1매'],['이메일 주소',profileEmail]]
+    }));
+  }
+  function recentCertificateRecords() {
+    const cutoff = new Date();
+    const day = cutoff.getDate();
+    cutoff.setDate(1);
+    cutoff.setMonth(cutoff.getMonth()-1);
+    const endOfMonth = new Date(cutoff.getFullYear(),cutoff.getMonth()+1,0).getDate();
+    cutoff.setDate(Math.min(day,endOfMonth));
+    return historyRecords('certificate').filter(record => !record.createdAt || record.createdAt >= cutoff.getTime()).reverse();
+  }
   function certificateHistory() {
     const stage = route().stage;
-    const records = stage === 'empty' ? [] : historyRecords('certificate').reverse();
-    if (stage === 'sample' && !records.length) {
-      records.push({label:'잔고 증명서', number:'20261123-0001', items:[
-        ['증권계좌번호',accountNumber()], ['신청 구분','국문'], ['신청 매수','1매'], ['이메일 주소',profileEmail]
-      ]});
-    }
-    if (!records.length) return `<div class="empty-state">${icon('empty')}<h2>신청한 증명서가 없습니다</h2><p>이 계좌로 신청한 내역이 여기에 표시됩니다.</p></div>${btn('증명서 선택하기','choose-certificate')}`;
-    const index = Math.max(0, records.findIndex(record => record.number === stage));
-    const record = records[index];
+    const sample = stage === 'sample' || stage.startsWith('sample:');
+    const records = stage === 'empty' ? [] : sample ? certificateExamples() : recentCertificateRecords();
+    if (!records.length) return `<div class="empty-state">${icon('empty')}<h2>신청한 증명서가 없습니다</h2>
+      <p>최근 1개월 내 선택한 계좌의 신청이 없습니다.</p></div>${btn('증명서 선택하기','choose-certificate')}`;
+    const number = sample ? stage.split(':')[1] : stage;
+    const record = records.find(entry => entry.number === number);
+    if (record) return certificateReceipt(record,records,sample);
+    const links = records.map(entry => `<button type="button" class="list-row" data-action="certificate-receipt" data-id="${E(entry.number)}">
+      <span><strong>${E(entry.label)}</strong><small>${entry.createdAt ? E(demoDateTime(entry.createdAt)) + ' · ' : ''}${E(entry.number)}</small></span>
+      <span class="status-badge">${E(entry.status || '접수 완료')}</span>${chevron()}</button>`).join('');
+    return `<p class="lead">최근 1개월 내 신청한 증명서입니다.</p><div class="page-list">${links}</div>
+      <div class="work-actions">${btn('다른 증명서 신청하기','choose-certificate','','secondary')}</div>`;
+  }
+  function certificateReceipt(record, records, sample) {
+    const sameType = records.filter(entry => entry.type && record.type ? entry.type === record.type : entry.label === record.label);
+    const index = sameType.indexOf(record);
     const pageButton = (label, position, symbol) => `<button type="button" class="icon-button" aria-label="${label}" data-action="certificate-receipt"
-      ${records[position] ? `data-id="${E(records[position].number)}"` : 'disabled'}>${icon(symbol)}</button>`;
-    return `<article class="record certificate-record"><div class="record-head"><h2>${E(record.label)}</h2><span class="status-badge success">접수 완료</span></div>
+      ${sameType[position] ? `data-id="${E(sameType[position].number)}"` : 'disabled'}>${icon(symbol)}</button>`;
+    return `<article class="record certificate-record"><div class="record-head"><h2>${E(record.label)}</h2><span class="status-badge success">${E(record.status || '접수 완료')}</span></div>
       ${facts([['접수번호',record.number], ...record.items])}</article>
-      ${records.length > 1 ? `<nav class="certificate-pages" aria-label="신청 내역 페이지">${pageButton('이전 신청 내역',index-1,'back')}
-        <span>${index+1} / ${records.length}</span>${pageButton('다음 신청 내역',index+1,'chevron')}</nav>` : ''}
-      ${btn('다른 증명서 신청하기','choose-certificate','','secondary')}`;
+      ${sameType.length > 1 ? `<nav class="certificate-pages" aria-label="신청 내역 페이지">${pageButton('이전 신청 내역',index-1,'back')}
+        <span>${index+1} / ${sameType.length}</span>${pageButton('다음 신청 내역',index+1,'chevron')}</nav>` : ''}
+      ${btn('신청 내역 목록으로 돌아가기','certificate-list',sample ? 'data-id="sample"' : '','secondary')}`;
   }
   function certificateResult(service) {
     const result = S.outcomes[service.id];
@@ -1200,26 +1401,134 @@
     return `<p class="lead">${E(issue.reason)}</p><div class="detail-card"><div class="card-top"><h2>현재 계좌 상태</h2><span class="status-badge warning">${E(issue.status)}</span></div>
       <p>${E(issue.method)}</p></div>${action}${demoNote('실제 해제 요건은 계좌 상태에 따라 달라집니다. 시연에서 등록한 거래 목적은 전송하지 않습니다.')}`;
   }
-  function workBody(s){if(actionLabels[s.kind||s.id])return workForm(s);switch(s.id){
-    case 'resume':
-      return `<p class="lead">진행 중인 계좌 개설 신청을 확인합니다.</p><article class="record"><div class="record-head"><strong>종합계좌 개설</strong><span class="status-badge">진행 중</span></div>
-        ${facts([['신청일','2026.11.10'],['현재 단계','신분증 확인'],['남은 절차','본인확인 · 계좌정보 입력']])}
-        <p>계좌 개설 앱에서 절차를 이어갑니다.</p>${demoNote('신청 내역의 고객·상태·처리 결과는 가상값입니다.')}
-        ${btn('계좌 개설 앱으로 이동하기','channel',`data-id="${s.id}" data-channel="opening"`,'secondary')}</article>`;
-    case 'applications':
-      return `<p class="lead">비대면 신청의 처리 상태를 확인합니다.</p>
-        ${S.records.filter(x=>!['certificate','repayment','extension','password'].includes(x.family||x.type)).map(recordHTML).join('')}
-        <article class="record"><div class="record-head"><strong>ISA 가입 서류 확인</strong><span class="status-badge warning">보완 필요</span></div>
-        ${facts([['신청일','2026.11.10'],['보완 내용','첨부서류 확인 필요']])}
-        ${demoNote('신청 내역은 가상값입니다. 실제 보완 요건은 신청 내용에 따라 확인합니다.')}
-        ${btn('보완 서류 제출하기','supplement','','secondary')}</article>`;
+  function resumeHistory(service, stage) {
+    const detail = {
+      '': ['진행 중',[['현재 단계','신분증 확인'],['남은 절차','본인 확인 · 계좌 정보 입력']]],
+      completed: ['완료',[['개설 계좌','위탁종합 12**-**78'],['처리 완료','2026.12.24 09:15']]],
+      supplement: ['보완 요청',[['보완 항목','신분증 재촬영'],['보완 사유','신분증의 문자가 선명하지 않습니다.']]]
+    };
+    const open = btn('계좌 개설 앱으로 이동하기','channel',`data-id="${service.id}" data-channel="opening"`,'secondary');
+    if (stage === 'empty') return `<div class="empty-state"><h2>진행 중인 계좌 개설 신청이 없습니다</h2>
+      <p>새 계좌는 계좌 개설 앱에서 신청할 수 있습니다.</p></div>${open}`;
+    const [status, items] = detail[stage] || detail[''];
+    const action = stage === 'completed' ? btn('확인하기','home') :
+      stage === 'supplement' ? btn('신분증 재촬영 URL 받기','application-documents','data-id="identity"') : open;
+    return `<article class="record"><div class="record-head"><h2>종합계좌 개설</h2><span class="status-badge">${status}</span></div>
+      ${facts([['접수번호','NA-000107'],['신청일시','2026.12.23 13:10'],...items])}${action}</article>
+      ${demoNote('계좌 개설 상태와 앱 연결은 시연입니다.')}`;
+  }
+  function applicationDetail(stage) {
+    const [,groupId, number] = stage.split(':');
+    const group = D.applicationSamples.find(entry => entry.id === groupId);
+    const index = group?.records.findIndex(record => record.number === number) ?? -1;
+    if (index < 0) return null;
+    return { group, record:group.records[index], index };
+  }
+  function applicationHistory(stage) {
+    const detail = applicationDetail(stage);
+    if (!detail) {
+      const rows = D.applicationSamples.map(({id,label,records}) => `<button class="list-row" type="button"
+        data-action="application-record" data-id="${id}" data-record="${records[0].number}">
+        <span><strong>${E(label)}</strong><small>${E(records[0].status)} · ${records.length}건</small></span>${chevron()}</button>`).join('');
+      const ownRecords = S.records.filter(record => record.family === 'mistake').map(recordHTML).join('');
+      return `<p class="lead">업무를 선택하면 접수 내용과 진행 상태를 확인할 수 있습니다.</p>
+        <div class="page-list">${rows}</div>${ownRecords}
+        <article class="record"><div class="record-head"><h2>ISA 가입 서류 확인</h2><span class="status-badge warning">보완 필요</span></div>
+          ${btn('보완 서류 제출하기','supplement','','secondary')}</article>
+        ${demoNote('신청 내역은 시연 데이터입니다.')}`;
+    }
+    const {group,record,index} = detail;
+    const action = record.supplement ? btn(record.supplement === 'identity' ? '신분증 재촬영 URL 받기' : '추가 서류 제출 URL 받기',
+      'application-documents',`data-id="${record.supplement}"`) : '';
+    const items = [['접수번호',record.number],['신청일시',record.date],['신청 계좌','위탁종합 12**-**78']];
+    if (record.completed) items.push(['처리 완료 일시',record.completed]);
+    if (record.supplement) items.push(['보완 항목',record.supplement === 'identity' ? '신분증 재촬영' : '추가 서류 제출']);
+    const pagination = group.records.length > 1 ? `<nav class="certificate-pages" aria-label="신청 내역 페이지">
+      ${sameGroupRecordButton(group, index-1, '이전 신청 내역', 'back')}
+      <span>${index+1} / ${group.records.length}</span>
+      ${sameGroupRecordButton(group, index+1, '다음 신청 내역', 'chevron')}</nav>` : '';
+    return `<article class="record"><div class="record-head"><h2>${E(group.label)}</h2><span class="status-badge">${E(record.status)}</span></div>
+      ${facts(items)}${action}</article>${pagination}${btn('신청 내역 목록으로 돌아가기','back','','secondary')}`;
+  }
+  function sameGroupRecordButton(group, index, label, symbol) {
+    const record = group.records[index];
+    return `<button type="button" class="icon-button" aria-label="${E(label)}" data-action="application-record"
+      data-id="${group.id}" ${record ? `data-record="${record.number}"` : 'disabled'}>${icon(symbol)}</button>`;
+  }
+  function applicationDocumentSheet(task) {
+    const title = task === 'identity' ? '신분증 재촬영 URL' : '추가 서류 제출 URL';
+    showSheet(title, `<p class="sheet-description">시연용 링크에서 필요한 서류를 등록할 수 있습니다.</p>
+      <div class="sheet-actions"><a class="btn" href="${digitalFormURL(task === 'identity' ? 'identity' : 'supplement')}" target="_blank" rel="noopener">디지털폼 열기 (새 창)</a>
+      ${btn('확인하기','close-sheet','','secondary')}</div>`);
+  }
+  function outboundHistory(service) {
+    const records = D.outboundSamples[S.selectedAccount] || [];
+    const cards = records.map(record => `<details class="detail-card lookup-disclosure">
+      <summary><span><strong>${E(record.date)}</strong><small>${E(record.number)} · ${E(record.status)}</small></span>${icon('down')}</summary>
+      ${facts([['종목번호',record.code],['종목명',record.stock],['출고 수량',record.quantity],['상대 증권사',record.firm],
+        ['상대 계좌',record.account],['예금주',record.recipient],['출고 사유',record.reason],['처리 상태',record.status]])}
+    </details>`).join('');
+    return `${cards ? `<p class="lead">접수 내역을 선택하면 출고 상세 정보를 확인할 수 있습니다.</p><div class="lookup-cards">${cards}</div>` :
+      '<div class="empty-state"><h2>출고 신청 내역이 없습니다</h2><p>선택한 계좌에 주식 출고 신청이 없습니다.</p></div>'}
+      <div class="work-actions">${staffContactLink(service,false,'출고 신청 문의하기')}</div>
+      ${demoNote('출고 신청 내역은 계좌별 시연 데이터입니다.')}`;
+  }
+  const otpTopics = {
+    'registration-guide':'OTP 이용 등록 방법',
+    'registration-history':'OTP 이용 등록 내역',
+    'error-history':'OTP 오류 횟수',
+    devices:'OTP 보유 목록',
+    'loss-guide':'OTP 사고 등록·해지 방법'
+  };
+  function otpHistory(stage) {
+    const topic = Object.hasOwn(otpTopics,stage) ? otpTopics[stage] : null;
+    const hasRecords = stage !== 'empty' && (S.drafts.otp?.scenario === 'ready' ||
+      (S.drafts.otp?.scenario !== 'empty' && S.selectedAccount !== '24681357'));
+    const tabs = Object.entries(otpTopics).map(([id,label]) => `
+      <button class="list-row" type="button" data-action="otp-topic" data-id="${id}"><span>${E(label)}</span>${chevron()}</button>`).join('');
+    const baseCard = `<div class="detail-card"><div class="card-top"><h2>실물 OTP</h2><span class="status-badge success">이용 가능</span></div>
+      ${facts([['제조사','한국정보인증'],['일련번호','****1234'],['등록일','2025.03.12'],['상태','정상']])}</div>`;
+    if (!topic) return `${hasRecords ? baseCard : '<div class="empty-state"><h2>등록된 실물 OTP가 없습니다</h2></div>'}
+      <div class="page-list">${tabs}</div>${btn('OTP 사고 안내','service','data-id="otp-loss"','outline')}`;
+    const current = [['등록일','2025.03.12'],['등록기관','키움증권'],['등록 상태','이용 등록']];
+    const previous = [['등록일','2024.05.18'],['등록기관','하나은행'],['등록 상태','등록 해지']];
+    const items = {
+      'registration-history':[current, previous],
+      'error-history':[
+        [['조회일','2026.12.24'],['기관','키움증권'],['오류 횟수','0회']],
+        [['조회일','2026.12.23'],['기관','하나은행'],['오류 횟수','2회'],['오류 구분','인증번호 오류']]],
+      devices:[
+        [['제조사','한국정보인증'],['일련번호','****1234'],['발급일','2025.03.12'],['발급 기관','키움증권'],['사용 구분','범용'],['상태','이용 등록']],
+        [['제조사','미래테크'],['일련번호','****7456'],['발급일','2024.05.18'],['발급 기관','하나은행'],['사용 구분','범용'],['상태','등록 해지']]]
+    };
+    const guide = stage === 'registration-guide' || stage === 'loss-guide';
+    const questions = stage === 'registration-guide'
+      ? [['발급받은 실물 OTP를 어떻게 등록하나요?','영웅문S#에서 실물 OTP 이용 등록 메뉴를 열고 화면 안내에 따라 등록해 주세요.'],
+        ['다른 금융기관에서 발급한 OTP도 등록할 수 있나요?','해당 기기의 등록 가능 여부를 영웅문S#에서 확인할 수 있습니다.']]
+      : [['실물 OTP를 분실했습니다','영웅문S#에서 실물 OTP 사고 등록을 선택해 이용을 정지해 주세요.'],
+        ['사고 등록한 OTP를 다시 사용하려면 어떻게 하나요?','영웅문S#에서 사고 해지 가능 여부와 필요한 확인 절차를 안내합니다.']];
+    const content = guide ? `<section class="faq-section">${questions.map(([question,answer]) => `
+      <details class="faq"><summary><span class="q">Q</span><span>${E(question)}</span>${icon('down','chevron')}</summary>
+        <div class="faq-answer">${E(answer)}</div></details>`).join('')}</section>
+      ${btn(stage === 'registration-guide' ? '영웅문S#에서 OTP 등록하기' : '영웅문S#에서 사고 등록·해지하기',
+        'channel','data-id="otp" data-channel="app"')}` :
+      hasRecords ? items[stage].map(row => `<section class="detail-card">${facts(row)}</section>`).join('') :
+        '<div class="empty-state"><p>선택한 계좌에 조회할 OTP 내역이 없습니다.</p></div>';
+    return `<h2 class="section-heading">${E(topic)}</h2><div class="lookup-cards">${content}</div>
+      <div class="work-actions">${btn('OTP 목록으로 돌아가기','back','','secondary')}</div>
+      ${demoNote('실물 OTP의 기기 정보와 등록 이력은 계좌별 시연 데이터입니다.')}`;
+  }
+  function workBody(s){if(s.id === 'mistake') return transferReturnPage(route().stage); if(actionLabels[s.kind||s.id])return workForm(s);switch(s.id){
+    case 'resume': return resumeHistory(s, route().stage);
+    case 'applications': return applicationHistory(route().stage);
     case 'certificate-history':return certificateHistory();
-    case 'outbound':return `<div class="empty-state">${icon('empty')}<h2>출고 신청 내역이 없습니다</h2><p>현재 계좌에는 주식 출고 내역이 없습니다.<br>궁금한 내용은 상담원에게 문의해 주세요.</p></div>`;
+    case 'outbound':return outboundHistory(s);
     case 'withdrawal-status': return withdrawalStatus();
     case 'dormant': case 'limit': case 'trading': return withdrawalDetail(s);
-    case 'unpaid':return `<p class="lead">미수금과 입금 필요 금액을 확인합니다.</p>${unpaidCard(selectedAccount())}${callout('실제 미수금·상환기한·반대매매 여부는 거래내역 확인이 필요합니다. 자세한 내용은 영웅문S# 또는 상담원에게 확인해 주세요.','warning')}`;
+    case 'unpaid':return `<p class="lead">미수금과 입금 필요 금액을 확인합니다.</p><div class="lookup-cards">${unpaidCard(selectedAccount())}
+      ${unpaidDetails(selectedAccount())}</div>${callout('실제 미수금·상환기한·반대매매 여부는 거래내역을 확인해 주세요.','warning')}`;
     case 'sale-collateral-loan':return saleCollateralLoan(s);
-    case 'otp':return `<p class="lead">계좌에 등록된 실물 OTP 정보입니다.</p><div class="detail-card"><div class="card-top"><h2>실물 OTP</h2><span class="status-badge success">이용 가능</span></div>${facts([['제조사','보안매체'],['일련번호','****1234'],['등록일','2025.03.12'],['상태','정상']])}</div>${callout('OTP를 분실한 경우 사고 접수 후 사용 정지 여부를 확인해 주세요.')}${btn('OTP 사고 안내','service','data-id="otp-loss"','outline')}`;
+    case 'otp':return otpHistory(route().stage);
     default:return '';
   }}
   const cddResults = {
@@ -1255,7 +1564,7 @@
         <div class="work-actions">${staffContactLink(s)}</div>
       </main>${footerNote()}`;
     }
-    const footerAction = s.id === 'withdrawal-status' ? staffContactLink(s) : s.channels.length ? otherMethodsLink(s) : '';
+    const footerAction = s.id === 'outbound' ? '' : s.id === 'withdrawal-status' ? staffContactLink(s) : s.channels.length ? otherMethodsLink(s) : '';
     return `${top(s.label)}${s.level === 3 ? currentAccountCard() : ''}
       <main id="main" class="content${s.id === 'sale-collateral-loan' ? ' sale-loan' : ''}">${workBody(s)}
         ${footerAction ? `<div class="work-actions">${footerAction}</div>` : ''}
@@ -1276,7 +1585,11 @@
   }
   function emptyPage(s){const labels={resume:'진행 중인 계좌 개설 신청이 없습니다',applications:'비대면 신청 내역이 없습니다',unpaid:'조회된 미수금이 없습니다',otp:'등록된 실물 OTP가 없습니다'};return `${top(s.label)}<main id="main" class="content"><div class="empty-state">${icon('empty')}<h2>${labels[s.id]||'조회된 내역이 없습니다'}</h2><p>다른 업무를 선택하거나 다시 조회해 주세요.</p></div>${btn('다시 조회하기','refresh-result')}${support(s)}</main>${footerNote()}`;}
   function endedPage() {
-    const message = S.endReason === 'staff' ? '인증·입력 정보는 초기화되었습니다.' :
+    const chatbot = chatbots[S.endReason?.split(':')[1]];
+    const message = chatbot ? `${E(chatbot.title)}으로 이동하는 시연입니다. 인증 정보와 입력 내용은 초기화되었습니다.` :
+      ['staff', 'general'].includes(S.endReason) ? '인증·입력 정보는 초기화되었습니다.' :
+      S.endReason === 'ivr' ? '음성 ARS 연결 시연을 마쳤습니다. 인증 정보와 입력 내용은 초기화되었습니다.' :
+      S.endReason === 'opening' ? '키움 계좌 개설 앱으로 이동하는 시연입니다. 인증 정보와 입력 내용은 초기화되었습니다.' :
       '인증·입력 정보는 초기화되었습니다. 앱으로 자동 전달되지 않으며, 앱에서 진행한 업무가 이 화면으로 돌아오지 않습니다.';
     return `${top()}<main id="main" class="result"><div class="result-icon">${icon('check')}</div><h1 tabindex="-1">디지털 ARS가 종료되었습니다</h1>${callout(message)}${btn('홈으로 이동하기','restart')}</main>${footerNote()}`;
   }
@@ -1284,12 +1597,16 @@
   const isaCancelledStatus = '신청취소';
   const documentScenarios = {
     isa: {ready:'신규 가입', extension:'만기 연장', transfer:'계좌 이전', missing:'신청 내역 없음', complete:'서류 제출 완료'},
+    qualification: {ready:'서류 제출 대상', ineligible:'신청 자격 미달', missing:'신청 내역 없음'},
     trading: {ready:'서류 제출 대상', missing:'등록 신청 전', ineligible:'거래 불가'}
   };
-  function digitalFormURL(task, change) {
+  const qualificationTasks = ['tax-savings','early-career-elb'];
+  function digitalFormURL(task, {change, issuedAt = Date.now()} = {}) {
     const params = [];
     if (task) params.push('task=' + encodeURIComponent(task));
     if (task === 'rename' && window.getIdentityChangeTask(change)) params.push('change=' + encodeURIComponent(change));
+    if (qualificationTasks.includes(task)) params.push('eligibility=demo-approved');
+    params.push('expires=' + (issuedAt + demoDocumentLinkLifetime));
     if (S.large) params.push('large=1');
     return 'digital-form.html' + (params.length ? '?' + params.join('&') : '');
   }
@@ -1297,28 +1614,48 @@
   function documentScenarioOptions(s) {
     if (!s.formTask) return null;
     if (s.formTask === 'isa') return documentScenarios.isa;
+    if (qualificationTasks.includes(s.formTask)) return documentScenarios.qualification;
     return s.formTask === 'supplement' ? null : documentScenarios.trading;
   }
   const historyOptions = {ready:'신청 내역 있음', empty:'신청 내역 없음'};
   const lookupOptions = {
-    resume:historyOptions, applications:historyOptions,
+    resume:{ready:'신청 내역 있음', completed:'개설 완료', supplement:'보완 요청', empty:'신청 내역 없음'}, applications:historyOptions,
     unpaid:{ready:'미수금 있음', empty:'미수금 없음'}, otp:{ready:'등록 내역 있음', empty:'등록 내역 없음'}
   };
   function resultToolOptions(r) {
+    if (r.page === 'home' && !S.endReason) {
+      return {title:'공통 오류 화면',options:{unavailable:'서비스 이용 불가', 'expired-link':'유효기간이 지난 링크'}};
+    }
     const s = r.page === 'service' && D.service(r.id);
-    if (!s || S.endReason || D.authStep(s.id, S.auth)) return null;
+    if (!s || S.endReason) return null;
+    const auth = D.authStep(s.id, S.auth);
+    if (auth === 'phone' && S.authStartedFor === s.id && !S.sms.issued) {
+      const options = {ready:'정상 인증', mismatch:'가입 정보 불일치'};
+      if (s.level === 3) options['no-accounts'] = '인증할 계좌 없음';
+      return {title:'휴대폰 인증 결과', options, selected:authScenario};
+    }
+    if (auth) return null;
     const documentOptions = documentScenarioOptions(s);
     if (documentOptions && (!r.stage || r.stage === 'link')) {
       return {title:'서류 제출 조회 결과', options:documentOptions, selected:currentDocumentScenario(s)};
     }
     if (s.id === 'certificate-history') {
-      const records = historyRecords('certificate');
-      if (r.stage && !['empty','sample'].includes(r.stage) && !records.some(record => record.number === r.stage)) return null;
-      const empty = r.stage === 'empty' || (r.stage !== 'sample' && !records.length);
+      const records = recentCertificateRecords();
+      if (r.stage && !['empty','sample'].includes(r.stage) && !r.stage.startsWith('sample:') &&
+        !records.some(record => record.number === r.stage)) return null;
+      const sample = r.stage === 'sample' || r.stage.startsWith('sample:');
+      const empty = r.stage === 'empty' || (!sample && !records.length);
       return {title:'증명서 신청 내역', options:historyOptions, selected:empty ? 'empty' : 'ready'};
     }
-    if (lookupOptions[s.id] && (!r.stage || r.stage === 'empty')) {
-      return {title:'조회 결과', options:lookupOptions[s.id], selected:r.stage === 'empty' ? 'empty' : 'ready'};
+    if (s.id === 'name-change' && ['history','history-sample'].includes(r.stage)) {
+      return {title:'변경 신청 내역', options:{history:'현재 접수 내역', 'history-sample':'처리 상태 예시'}, selected:r.stage};
+    }
+    if (s.id === 'otp' && !r.stage) {
+      return {title:'조회 결과', options:lookupOptions.otp, selected:S.drafts.otp?.scenario ||
+        (S.selectedAccount === '24681357' ? 'empty' : 'ready')};
+    }
+    if (lookupOptions[s.id] && (!r.stage || Object.hasOwn(lookupOptions[s.id],r.stage))) {
+      return {title:'조회 결과', options:lookupOptions[s.id], selected:r.stage || 'ready'};
     }
     if (!r.stage && withdrawalIssues[s.id] && hasWithdrawalIssue(s.id)) {
       return {title:'해제 가능 여부', options:{ineligible:'해제 불가 안내 보기'}};
@@ -1338,6 +1675,13 @@
     const r = route(), tools = resultToolOptions(r);
     if (r.id !== id || !tools || !Object.hasOwn(tools.options,key) || sheet.open) return;
     if (key === tools.selected) return;
+    if (r.page === 'home') { go(key); return; }
+    if (D.authStep(id, S.auth) === 'phone') {
+      authScenario = key;
+      updateResultTools(r);
+      document.querySelector('#demo-result-tools [aria-pressed="true"]')?.focus({preventScroll:true});
+      return;
+    }
     if (withdrawalIssues[id] && key === 'ineligible') {
       showSheet('해제 가능 여부 안내',`<p class="sheet-description">추가 확인이 필요해 바로 해제할 수 없습니다. 제한 사유와 필요서류를 상담원에게 확인해 주세요.</p>${btn('상담원 연결하기','channel',`data-id="${id}" data-channel="staff"`)}${btn('확인하기','close-sheet','','secondary')}`);
       return;
@@ -1346,12 +1690,19 @@
     if (D.service(id).kind === 'documents') {
       S.drafts[id] = {...S.drafts[id], scenario:key};
       delete S.outcomes[id];
-    } else if (key === 'empty') stage = '/empty';
+    } else if (id === 'otp') {
+      S.drafts.otp = {scenario:key};
+      if (key === 'empty') stage = '/empty';
+    } else if (usesLookupStage(id,key)) stage = '/' + key;
     else if (id === 'certificate-history' && !historyRecords('certificate').length) stage = '/sample';
     history.replaceState(history.state,'',`#/service/${id}${stage}`);
     render();
     V.scrollTo(0,0);
     document.querySelector('#demo-result-tools [aria-pressed="true"]')?.focus({preventScroll:true});
+  }
+  function usesLookupStage(id, key) {
+    return key === 'empty' || id === 'resume' && ['completed','supplement'].includes(key) ||
+      id === 'name-change' && ['history','history-sample'].includes(key);
   }
   function documentLookup(s, scenario) {
     if (s.formTask === 'isa') {
@@ -1359,7 +1710,7 @@
         ready: {
           title:'ISA 신규 가입 신청 내역', status:isaCancelledStatus,
           text:'서민형 가입 자격을 확인할 소득증빙서류를 제출해 주세요.',
-          items:[['신청일','2026.11.23'], ['가입 유형','서민형']]
+          items:[['신청일','2026.11.23'], ['귀속연도','2026'], ['가입 유형','서민형'], ['신청 방법','온라인']]
         },
         extension: {
           title:'ISA 만기 연장 신청 내역',
@@ -1367,11 +1718,12 @@
         },
         transfer: {
           title:'ISA 계좌 이전 신청 내역',
-          items:[['이전 신청일','2026.09.02'], ['이전 상태','처리 중'], ['이전 의사 확인 방법','전화 통화']]
+          items:[['이전 신청일','2026.09.02'], ['이전 상태','처리 중'], ['이전 의사 확인 방법','전화 통화'],
+            ['이전 금융기관','IBK기업은행'], ['기존 계좌','25**-**11']]
         },
         complete: {
           title:'ISA 신규 가입 신청 내역', status:'적격',
-          items:[['가입 유형','서민형'], ['소득증빙서류','제출 완료']]
+          items:[['가입 유형','서민형'], ['소득증빙서류','제출 완료'], ['발급번호','****-1262']]
         },
         missing: {
           title:'ISA 가입·이전 신청 내역이 없습니다',
@@ -1383,12 +1735,17 @@
       return {...result, canRequest:key === 'ready' && result.status === isaCancelledStatus};
     }
     if (s.formTask === 'supplement') return {title:'ISA 보완 서류 요청', text:'신청 내역에서 안내받은 서류를 준비해 주세요.', items:[['보완할 서류','ISA 가입용 소득확인증명서'], ['보완 사유','기존 서류의 발급번호 확인 필요']], canRequest:true};
-    const etp = s.formTask === 'leverage';
-    const task = etp ? '레버리지 ETP' : s.formTask === 'domestic-futures' ? '국내 선물 옵션' : '해외 선물 옵션';
+    if (qualificationTasks.includes(s.formTask)) {
+      if (scenario === 'ineligible') return {title:'신청 자격에 해당하지 않습니다', text:'조회 결과 서류 제출 대상이 아닙니다.', qualificationFailure:true};
+      if (scenario === 'missing') return {title:'신청 내역이 없습니다', text:'확인할 신청이 없습니다.', qualificationFailure:true};
+      return {title:s.label, text:'안내받은 가입 자격에 해당하는 증빙서류를 준비해 주세요.', canRequest:true};
+    }
+    const etp = ['leverage','overseas-leverage'].includes(s.formTask);
+    const task = etp ? s.label : s.formTask === 'domestic-futures' ? '국내 선물 옵션' : '해외 선물 옵션';
     if (scenario === 'ineligible') return {title:`${task} 거래 제한`, text:'현재 계좌는 등록 대상에 해당하지 않습니다. 상담원에게 계좌 상태를 확인할 수 있습니다.', help:true};
     if (scenario === 'missing') return {title:`${task} 등록 신청 내역이 없습니다`, text:etp ? '영웅문S#에서 거래 등록을 먼저 신청해 주세요.' : '홈페이지 또는 영웅문4에서 파생상품 적격 투자자 등록을 먼저 신청해 주세요.', help:!etp, app:etp};
-    return {title:etp ? '레버리지 ETP 타사 거래 확인서 등록' : `${task} 적격 투자자 서류 등록`,
-      text:etp ? '다른 증권사의 레버리지 ETP 거래내역을 확인할 수 있는 서류를 준비해 주세요.' : '금융자격증, 금융투자업 종사 경력증명서 또는 타사 거래 확인서 중 해당하는 서류를 준비해 주세요.',
+    return {title:etp ? `${task} 타사 거래 확인서 등록` : `${task} 적격 투자자 서류 등록`,
+      text:etp ? '교육 이수 면제에 필요한 타사 거래 확인서를 준비해 주세요.' : '금융자격증, 금융투자업 종사 경력증명서 또는 타사 거래 확인서 중 해당하는 서류를 준비해 주세요.',
       canRequest:true};
   }
   function documentLinkResult(s, url) {
@@ -1424,8 +1781,11 @@
     }
     const result = documentLookup(s, currentDocumentScenario(s));
     if (stage === 'link' && result.canRequest && S.outcomes[s.id]?.linkIssued) {
-      return documentLinkResult(s, digitalFormURL(s.formTask));
+      return documentLinkResult(s, digitalFormURL(s.formTask, {issuedAt:S.outcomes[s.id].issuedAt}));
     }
+    if (result.qualificationFailure) return `${top(s.label)}<main id="main" class="content with-actions">
+      <div class="empty-state">${icon('info')}<h2>${E(result.title)}</h2><p>${E(result.text)}</p></div>
+      ${demoNote('휴대폰 인증과 신청 자격 확인은 시연입니다.')}</main>${sticky(btn('확인하기','home'))}`;
     const isa = s.formTask === 'isa';
     const request = btn('서류제출 URL 받기','request-document-link',`data-id="${s.id}"`,isa ? 'secondary' : '');
     if (isa) return isaDocumentPage(s, result, request);
@@ -1437,6 +1797,10 @@
       </main>${sticky(actions)}`;
   }
   function canUseChannel(s, channel) {
+    if (s?.id === 'otp' && channel === 'app') {
+      return current()?.id === s.id && !D.authStep(s.id, S.auth) &&
+        ['registration-guide','loss-guide'].includes(route().stage);
+    }
     if (s?.id === 'cdd') {
       const {page, id} = route();
       if (page !== 'service' || id !== s.id) return false;
@@ -1448,7 +1812,7 @@
       return current()?.id === s.id && !D.authStep(s.id, S.auth) && account?.verified &&
         hasNameChange(currentIdentityKind()) && (!account.kycComplete || account.returned);
     }
-    return s?.channels.includes(channel) || (s?.id === 'documents-etp' && channel === 'app' &&
+    return s?.channels.includes(channel) || (['leverage','overseas-leverage'].includes(s?.formTask) && channel === 'app' &&
       current()?.id === s.id && !D.authStep(s.id, S.auth) && currentDocumentScenario(s) === 'missing');
   }
   function render() {
@@ -1470,6 +1834,13 @@
     else if (r.page === 'consultation') app.innerHTML = trafficPage(true);
     else if (r.page === 'certificates') app.innerHTML = certificateCatalog();
     else if (r.page === 'notice') app.innerHTML = noticePage(r.id);
+    else if (['unavailable','expired-link'].includes(r.page)) {
+      const expired = r.page === 'expired-link';
+      app.innerHTML = `${top('서비스 이용 안내')}<main id="main" class="content with-actions">
+        <div class="empty-state">${icon('warning')}<h2>${expired ? '유효기간이 지난 링크입니다' : '디지털 ARS를 이용할 수 없습니다'}</h2>
+          <p>${expired ? '서류 제출 링크를 다시 받아 주세요.' : '잠시 후 다시 이용해 주세요.'}</p></div>
+        </main>${sticky(btn('확인하기','home'))}`;
+    }
     else if (r.page === 'menu') app.innerHTML = allMenu();
     else if (r.page === 'search') app.innerHTML = searchPage();
     else if (r.page === 'service') {
@@ -1497,7 +1868,7 @@
       else if (s.kind === 'certificate' && r.stage === 'result') app.innerHTML = certificateResult(s);
       else if (s.id === 'sale-collateral-loan' && r.stage === 'result') app.innerHTML = saleCollateralResult(s);
       else if (r.stage === 'result') app.innerHTML = resultPage(s);
-      else if (r.stage === 'empty' && s.id !== 'certificate-history') app.innerHTML = emptyPage(s);
+      else if (r.stage === 'empty' && !['certificate-history','resume','otp'].includes(s.id)) app.innerHTML = emptyPage(s);
       else app.innerHTML = workPage(s);
     } else { go('home'); return; }
     const heading = app.querySelector('main h1, h1.topbar-title');
@@ -1659,7 +2030,7 @@
     const isApp = c === 'app' || c === 'opening';
     const notice = isApp
       ? `${passwordHandoff ? '앱' : name}으로 이동하면 디지털 ARS가 종료됩니다. 인증·입력 정보는 자동으로 전달되지 않습니다.`
-      : c === 'staff' ? '담당 상담원에게 연결합니다.' : `${service.label} 업무로 ${name}에 연결합니다.`;
+      : c === 'staff' ? '담당 상담원에게 연결합니다.' : '음성 ARS에 연결하면 디지털 ARS가 종료됩니다.';
     const staffTopic = id === 'name-change' ? '기타서류' : id === 'cdd' ? '고객확인정보(CDD/EDD)' : service.label;
     const ready = id === 'certificate-guide' && c === 'app'
       ? `<div class="detail-card"><h3 class="section-heading">이동 전 확인</h3><p class="hint">발급은 영웅문S#에서 진행합니다.</p>${check('ready','아이디·계좌번호와 필요한 정보를 확인했습니다.')}</div>` : '';
@@ -1921,6 +2292,13 @@
       return false;
     }
     S.phone = identity;
+    if (authScenario === 'mismatch') {
+      S.modalContext = 'phone-mismatch';
+      showSheet('입력한 정보를 확인해 주세요', `
+        <p class="sheet-description">입력한 정보가 통신사 가입 정보와 일치하지 않습니다.</p>
+        <div class="sheet-actions button-row">${btn('종료하기','end-mismatched-auth','','secondary')}${btn('다시 입력하기','retry-mismatched-auth')}</div>`);
+      return false;
+    }
     S.sms.issued = Date.now();
     render();
     return true;
@@ -1944,8 +2322,15 @@
       return;
     }
     rememberSearchAgeGroup();
-    S.auth.phone=true; S.auth.account=false; S.accounts=demoAccounts.map(a=>({...a}));
+    S.auth.phone=true; S.auth.account=false;
+    S.accounts=authScenario === 'no-accounts' ? [] : demoAccounts.map(a=>({...a}));
     S.selectedAccount=''; S.phone={}; S.sms.issued=0;
+    if (current()?.level === 3 && typeof window.setTimeout === 'function') {
+      accountLookupTimer = window.setTimeout(() => {
+        accountLookupTimer = null;
+        if (!S.endReason && D.authStep(current()?.id, S.auth) === 'account') render();
+      }, 350);
+    }
     render(); V.scrollTo(0,0);
   }
   function selectAccount(id) {
@@ -2003,6 +2388,7 @@
   }
   function skipDemoAuth() {
     if (!canSkipDemoAuth()) return;
+    clearAccountLookup();
     const switching = switchingAccount();
     const previous = S.selectedAccount;
     const candidate = switching ? document.querySelector('#account-form [name=account]:checked')?.value : previous;
@@ -2070,14 +2456,63 @@
       if (error) { showError(error[1], error[0], f); return null; }
       return certificates.receiptItems(s.id, {...d, email:profileEmail}, accountNumber());
     }
+    if (['extension','repayment'].includes(s.id)) {
+      const loan = d.loan && creditPosition(s,d.loan);
+      if (!loan) { showError('신청할 대출을 선택해 주세요.','loan',f); return null; }
+      if (s.id === 'repayment' && !D.validAmount(d.amount || '',loan.maximum)) {
+        showError(`상환 금액을 1원부터 ${formatWon(loan.maximum)}까지 입력해 주세요.`,'amount',f); return null;
+      }
+      if (!d.agree) { showError('신청 내용을 확인해 주세요.','agree',f); return null; }
+      const items = [['종목명',loan.stock],['대출일',loan.opened],['대출 잔액',formatWon(loan.balance)],['만기일',loan.maturity]];
+      if (s.id === 'extension') items.push(['연장 후 만기일',loan.renewed]);
+      else items.push(['상환 금액',formatWon(Number(d.amount.replaceAll(',','')))],['이자·대주 이용료',formatWon(loan.interest)]);
+      return items;
+    }
     for(const el of f.querySelectorAll('[required]'))if(!el.value.trim()){showError('필수 항목을 입력하거나 선택해 주세요.',el.name,f);return null;}
-    const labels={transaction:'송금 내역',amount:'금액',reason:'신청 사유',document:'증명서 종류',date:'발급 기준일',delivery:'수령 방법',destination:'수령 정보',kind:'제출 업무'};
-    if(s.id==='repayment'||s.id==='mistake'){const max=s.id==='repayment'?1000000:d.transaction?.includes('300,000')?300000:100000;if(!D.validAmount(d.amount||'',max)){showError(`금액은 1원부터 ${max.toLocaleString('ko-KR')}원까지 정수로 입력해 주세요.`,'amount',f);return null;}}
-    if(!d.agree){showError('입력 내용과 유의사항을 확인해 주세요.','agree',f);return null;}
-    const items=Object.entries(labels).filter(([k])=>d[k]).map(([k,label])=>[label,k==='amount'?Number(d[k].replace(/,/g,'')).toLocaleString('ko-KR')+'원':d[k]]);if(s.id==='extension')items.push(['대출금액','1,000,000원'],['연장 후 만기일','2027.02.18']);return items;
+    if (s.id !== 'mistake') return null;
+    const transfer = returnTransfer();
+    if (!transfer || historyRecords('mistake').some(record => record.transactionId === transfer.id)) return null;
+    const validation = [
+      [/^010\d{8}$/.test((d.phone || '').replaceAll('-','')), 'phone', '연락 가능한 휴대폰 번호 11자리를 입력해 주세요.'],
+      [(transfer.type === 'internal' ? ['키움증권'] : d.firmType === '증권사' ? returnSecurities : returnBanks).includes(d.firm), 'firm', '금융기관을 선택해 주세요.'],
+      [/^\d{6,20}$/.test(d.recipient || ''), 'recipient', '수취 계좌번호를 숫자로 입력해 주세요.'],
+      [D.validAmount(d.amount || '',transfer.amount), 'amount', `반환 요청 금액을 1원부터 ${formatWon(transfer.amount)}까지 입력해 주세요.`],
+      [returnReasons.includes(d.reason), 'reason', '신청 사유를 선택해 주세요.'],
+      [d.reason !== '기타' || d.reasonDetail?.trim(), 'reasonDetail', '기타 사유를 입력해 주세요.'],
+      [d.agree, 'agree', '신청 내용과 반환 절차를 확인해 주세요.']
+    ].find(([valid]) => !valid);
+    if (validation) { showError(validation[2], validation[1], f); return null; }
+    return [['연락처',d.phone],['금융기관',d.firm],['수취 계좌',d.recipient],['이체일',transfer.date],['이체 금액',formatWon(transfer.amount)],
+      ['반환 요청 금액',formatWon(Number(d.amount.replaceAll(',','')))],['신청 사유',d.reason === '기타' ? d.reasonDetail.trim() : d.reason]];
   }
-  function completeWork(id){const s=D.service(id);if(!s||!actionLabels[s.kind||id]||D.authStep(id,S.auth)||S.review?.id!==id)return;const items=S.review.items,number=String(S.records.length+1).padStart(8,'0');S.records.push({accountId:S.selectedAccount,type:id,family:s.kind||id,label:s.label,number,items:items.filter(([k])=>!['주소','수령 정보','변경할 이름','변경할 주민번호'].includes(k))});S.outcomes[id]={title:id==='repayment'?'현금 상환을 완료했습니다':id==='extension'?'만기 연장을 완료했습니다':'신청을 완료했습니다',number,items,history:s.kind==='certificate'?'certificate-history':['repayment','extension'].includes(s.kind||id)?null:'applications'};delete S.drafts[id];delete S.files[id];S.review=null;go(`service/${id}/result`);}
-  function eraseSession(){accountWork.clear();S.auth={phone:false,account:false};S.phone={};S.sms={issued:0,attempts:0};S.accounts=[];S.selectedAccount='';S.authStartedFor=null;S.accountAttempts=0;S.modalContext=null;S.query='';S.menuQuery='';S.drafts={};S.files={};S.records=[];S.outcomes={};S.review=null;S.unlocked.clear();}
+  function completeWork(id) {
+    const s = D.service(id);
+    const review = S.review;
+    if (!s || current()?.id !== id || !actionLabels[s.kind||id] || D.authStep(id,S.auth) || review?.id !== id) return;
+    if (['extension','repayment'].includes(id)) {
+      const loan = review.loanId && creditPosition(s,review.loanId);
+      if (!loan || review.creditAmount > loan.maximum) { S.review = null; go(`service/${id}`); return; }
+    }
+    const {items, loanId, creditAmount, transactionId} = review;
+    if (id === 'mistake' && (!returnTransfer(transactionId) || historyRecords('mistake').some(record => record.transactionId === transactionId))) return;
+    const number = String(S.records.length+1).padStart(8,'0');
+    const privateLabels = ['주소','수령 정보','변경할 이름','변경할 주민번호','연락처','수취 계좌'];
+    S.records.push({accountId:S.selectedAccount,type:id,family:s.kind||id,label:s.label,number,loanId,creditAmount,transactionId,
+      createdAt:Date.now(), items:items.filter(([label]) => !privateLabels.includes(label) || s.kind === 'certificate' && label === '연락처')});
+    const title = {repayment:'현금 상환을 완료했습니다',extension:'만기 연장을 완료했습니다',mistake:'반환 신청을 접수했습니다'}[id] || '신청을 완료했습니다';
+    const history = s.kind === 'certificate' ? 'certificate-history' : id === 'mistake' ? 'applications' : null;
+    S.outcomes[id] = {title,number,items,history,description:id === 'mistake' ? '담당자가 접수 내용을 확인한 뒤 연락합니다.' : ''};
+    delete S.drafts[id];
+    delete S.files[id];
+    S.review = null;
+    go(`service/${id}/result`);
+  }
+  function clearAccountLookup() {
+    if (accountLookupTimer !== null) window.clearTimeout(accountLookupTimer);
+    accountLookupTimer = null;
+    authScenario = 'ready';
+  }
+  function eraseSession(){clearAccountLookup();accountWork.clear();S.auth={phone:false,account:false};S.phone={};S.sms={issued:0,attempts:0};S.accounts=[];S.selectedAccount='';S.authStartedFor=null;S.accountAttempts=0;S.modalContext=null;S.query='';S.menuQuery='';S.drafts={};S.files={};S.records=[];S.outcomes={};S.review=null;S.unlocked.clear();}
   function endSession(reason) {
     eraseSession();
     S.endReason = reason;
@@ -2113,11 +2548,8 @@
       showError('이동 전에 필요한 정보 확인에 체크해 주세요.', 'ready', sheet);
       return;
     }
-    if (c === 'app' || c === 'opening') {
-      endSession('app');
-    } else {
-      showSheet('연결 안내',`<div class="result-icon">${icon('headset')}</div><p class="sheet-description">${E(s.label)} · 음성 ARS 연결을 요청했습니다.</p>${btn('확인하기','close-sheet')}`);
-    }
+    if (['opening','ivr'].includes(c) && (!sheet.open || S.modalContext !== id)) return;
+    endSession(c);
   }
   function safeHome(){const f=document.getElementById('work-form');if(f)captureDraft(f);go('home');}
   function submitSaleCollateralLoan(service, form) {
@@ -2161,6 +2593,12 @@
     const items = validateWork(service, form);
     if (!items) return;
     S.review = {id:service.id, items};
+    if (service.id === 'mistake') S.review.transactionId = route().stage;
+    if (['extension','repayment'].includes(service.id)) {
+      const draft = S.drafts[service.id];
+      S.review.loanId = draft.loan;
+      S.review.creditAmount = service.id === 'repayment' ? Number(draft.amount.replaceAll(',','')) : 0;
+    }
     if (service.kind === 'certificate') completeWork(service.id);
     else go(`service/${service.id}/confirm`);
   }
@@ -2205,11 +2643,42 @@
       break;
     case 'request-document-link': {
       if (!s?.formTask || s.id !== id || D.authStep(id, S.auth) || !documentLookup(s, currentDocumentScenario(s)).canRequest) return;
-      S.outcomes[id] = {linkIssued:true};
+      S.outcomes[id] = {linkIssued:true, issuedAt:Date.now()};
       go('service/' + id + '/link');
       break;
     }
     case 'preview-result':previewResult(id,b.dataset.scenario);break;
+    case 'identity-history':
+      if (s?.id === 'name-change' && !D.authStep(s.id, S.auth) && selectedAccount()?.verified) {
+        go('service/name-change/history', {identityKind:currentIdentityKind()});
+      }
+      break;
+    case 'application-record': {
+      const stage = `item:${id}:${b.dataset.record}`;
+      if (s?.id === 'applications' && !D.authStep(s.id, S.auth) && applicationDetail(stage)) go(`service/applications/${stage}`);
+      break;
+    }
+    case 'application-documents': {
+      const stage = route().stage;
+      const task = s?.id === 'resume' && stage === 'supplement' ? 'identity' :
+        s?.id === 'applications' ? applicationDetail(stage)?.record.supplement : null;
+      if (task && task === id && !D.authStep(s.id,S.auth)) applicationDocumentSheet(task);
+      break;
+    }
+    case 'otp-topic':
+      if (s?.id === 'otp' && !D.authStep(s.id, S.auth) && Object.hasOwn(otpTopics, id)) go(`service/otp/${id}`);
+      break;
+    case 'return-list':
+      if (s?.id === 'mistake' && !D.authStep(s.id, S.auth) && ['external','external-all','internal','internal-all'].includes(id)) {
+        go(`service/mistake/${id}`);
+      }
+      break;
+    case 'return-transaction':
+      if (s?.id === 'mistake' && !D.authStep(s.id, S.auth) && returnTransfer(id)) {
+        if (S.drafts.mistake?.source !== id) S.drafts.mistake = {source:id};
+        go(`service/mistake/${id}`,{returnList:b.dataset.list});
+      }
+      break;
     case 'home':safeHome();break;case 'menu':go('menu');break;case 'service':openService(id,b.dataset.topic);break;
     case 'back': {
       if (S.endReason) return;
@@ -2234,6 +2703,24 @@
       }
       if (r.id === 'name-change' && r.stage === 'link') {
         go('service/name-change', {identityKind:S.outcomes[r.id]?.change});
+        return;
+      }
+      if (r.id === 'name-change' && ['history','history-sample'].includes(r.stage)) {
+        go('service/name-change', {identityKind:history.state?.identityKind});
+        return;
+      }
+      if (r.id === 'applications' && applicationDetail(r.stage)) { go('service/applications'); return; }
+      if (r.id === 'certificate-history' && r.stage.startsWith('sample:')) { go('service/certificate-history/sample'); return; }
+      if (r.id === 'certificate-history' && recentCertificateRecords().some(record => record.number === r.stage)) {
+        go('service/certificate-history'); return;
+      }
+      if (r.id === 'otp' && Object.hasOwn(otpTopics,r.stage)) { go('service/otp'); return; }
+      if (r.id === 'mistake' && r.stage) {
+        if (r.stage === 'confirm' && S.review?.transactionId) {
+          go(`service/mistake/${S.review.transactionId}`);
+        } else if (returnTransfer(r.stage)) {
+          go(`service/mistake/${returnTransfer(r.stage).type}`);
+        } else go('service/mistake');
         return;
       }
       if (r.stage === 'confirm' || r.stage === 'link') go(`service/${r.id}`);
@@ -2263,6 +2750,18 @@
       V.scrollTo(0, 0);
       document.getElementById('search-query')?.focus({preventScroll:true});
       break;
+    case 'chatbot':
+      if (route().page === 'search' && Object.hasOwn(chatbots, id)) {
+        S.modalContext = `chatbot:${id}`;
+        showSheet(chatbots[id].title, `<p class="sheet-description">챗봇으로 이동하면 디지털 ARS가 종료됩니다. 이 목업에서는 종료 화면으로 이동합니다.</p>
+          <div class="sheet-actions button-row">${btn('취소하기','close-sheet','','secondary')}${btn('챗봇으로 이동하기','confirm-chatbot',`data-id="${id}"`)}</div>`);
+      }
+      break;
+    case 'confirm-chatbot':
+      if (sheet.open && route().page === 'search' && S.modalContext === `chatbot:${id}` && Object.hasOwn(chatbots, id)) {
+        endSession(`chatbot:${id}`);
+      }
+      break;
     case 'clear-menu-search':{const input=document.getElementById('menu-query');input.value='';updateMenuSearch('');input.focus();}break;
     case 'clear-search': {
       const input = document.getElementById('search-query');
@@ -2273,8 +2772,16 @@
     }
     case 'choose-certificate':go('certificates');break;
     case 'certificate-options':if(D.service(id)?.kind==='certificate')channels(id,true);break;
-    case 'certificate-receipt':
-      if (historyRecords('certificate').some(record => record.number === id)) go(`service/certificate-history/${id}`);
+    case 'certificate-receipt': {
+      const stage = route().stage;
+      if (D.authStep('certificate-history', S.auth)) break;
+      if (s?.id === 'certificate-history' && (stage === 'sample' || stage.startsWith('sample:')) &&
+        certificateExamples().some(record => record.number === id)) go(`service/certificate-history/sample:${id}`);
+      else if (recentCertificateRecords().some(record => record.number === id)) go(`service/certificate-history/${id}`);
+      break;
+    }
+    case 'certificate-list':
+      if (s?.id === 'certificate-history') go(id === 'sample' ? 'service/certificate-history/sample' : 'service/certificate-history');
       break;
     case 'channels':channels(id);break;
     case 'channel':channel(id,b.dataset.channel,{password:b.dataset.password});break;
@@ -2298,13 +2805,37 @@
       break;
     }
     case 'request-code':requestCode();break;
+    case 'retry-mismatched-auth':
+      if (sheet.open && S.modalContext === 'phone-mismatch') {
+        authScenario = 'ready';
+        S.phone = {};
+        render();
+      }
+      break;
+    case 'end-mismatched-auth':
+      if (sheet.open && S.modalContext === 'phone-mismatch') endSession('general');
+      break;
+    case 'no-account-app':
+      if (s && D.authStep(s.id, S.auth) === 'account' && !S.accounts.length && authScenario === 'no-accounts') {
+        S.modalContext = 'no-account-app';
+        showSheet('영웅문S# 이동 안내', `<p class="sheet-description">영웅문S#으로 이동하면 디지털 ARS가 종료됩니다. 인증 정보는 전달되지 않습니다.</p>
+          <div class="sheet-actions button-row">${btn('취소하기','close-sheet','','secondary')}${btn('영웅문S#으로 이동하기','confirm-no-account-app')}</div>`);
+      }
+      break;
+    case 'confirm-no-account-app':
+      if (sheet.open && S.modalContext === 'no-account-app') endSession('app');
+      break;
     case 'full-amount': {
-      const amount = document.getElementById('work-form').elements.amount;
-      amount.value = '1000000';
+      const form = document.getElementById('work-form');
+      const amount = form?.elements.amount;
+      const limit = s?.id === 'repayment' && creditPosition(s, form?.elements.loan?.value)?.maximum;
+      if (!limit || !amount) break;
+      amount.value = String(limit);
       amount.dispatchEvent(new Event('input', {bubbles:true}));
       break;
     }
-    case 'edit-work':go(`service/${s.id}`);break;case 'confirm-work':completeWork(id);break;case 'refresh-result':render();V.scrollTo(0,0);break;
+    case 'edit-work':if(s) go(s.id === 'mistake' && S.review?.transactionId ? `service/mistake/${S.review.transactionId}` : `service/${s.id}`);break;
+    case 'confirm-work':completeWork(id);break;case 'refresh-result':render();V.scrollTo(0,0);break;
     case 'supplement':openService('documents-supplement');break;
     case 'unlock':openPurposeRegistration(id);break;
     case 'withdrawal-identity-help':showWithdrawalIdentityHelp();break;
@@ -2401,6 +2932,24 @@
   });
   document.addEventListener('change', e => {
     const el = e.target;
+    if (el.form?.id === 'work-form' && current()?.id === 'mistake' && ['firmType','reason'].includes(el.name)) {
+      captureDraft(el.form);
+      if (el.name === 'firmType') S.drafts.mistake.firm = '';
+      const y = V.scrollY;
+      render();
+      V.scrollTo(0,y);
+      document.getElementById('choose-'+el.name)?.focus({preventScroll:true});
+      return;
+    }
+    if (el.form?.id === 'work-form' && el.name === 'loan' && el.checked && ['extension','repayment'].includes(current()?.id)) {
+      const draft = S.drafts[current().id];
+      if (draft) { delete draft.amount; draft.agree = false; }
+      const y = V.scrollY;
+      render();
+      V.scrollTo(0,y);
+      document.querySelector('#work-form [name="loan"]:checked')?.focus({preventScroll:true});
+      return;
+    }
     if (el.name === 'identity-kind' && el.checked) {
       selectIdentityKind(el.value);
       return;

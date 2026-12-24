@@ -11,6 +11,8 @@
   }
   const defaultTask = catalog.find(item => item.id === 'rename');
   const requestedTask = params.get('task');
+  const expiresAt = Number(params.get('expires'));
+  const expired = !switchView && Number.isFinite(expiresAt) && expiresAt > 0 && expiresAt <= Date.now();
   let task = requestedTask === null ? defaultTask : catalog.find(item => item.id === requestedTask);
   if (requestedTask === 'rename' && params.has('change')) {
     task = window.getIdentityChangeTask(params.get('change'));
@@ -30,8 +32,10 @@
   const maxBytes = 10 * 1024 * 1024;
   const accept = '.jpg,.jpeg,.png,.bmp,.pdf';
   function initialState() {
+    const needsEligibility = task?.requestService && !switchView && params.get('eligibility') !== 'demo-approved';
     return {
-      page: task ? 'start' : 'unavailable', variant: task?.variants?.[0], minor: Boolean(task?.requiresMinorInfo),
+      page: expired ? 'expired' : !task ? 'unavailable' : needsEligibility ? 'qualification' : 'start',
+      variant: task?.variants?.[0], minor: Boolean(task?.requiresMinorInfo),
       choices: new Map(), toggles: new Map(), files: new Map(), childName: '', childAccount: '', editedChildFields: new Set(),
       attachment: null, draftFiles: [], errors: [], registrationScroll: 0,
       status: '', receivedAt: null, submittedTitles: []
@@ -63,7 +67,7 @@
     return [...new Map(all.map(doc => [doc.id,doc])).values()];
   }
   function taskHeading() {
-    return '<h1>김키움님의 '+esc(task.title)+'</h1>';
+    return '<h1>'+esc(task.title)+'</h1>';
   }
   function preparationGuide() {
     const active = groups().filter(enabled);
@@ -237,8 +241,15 @@
     for (const option of statusOptions.querySelectorAll('button')) {
       option.setAttribute('aria-pressed', String(option.dataset.id === state.status));
     }
-    if (state.page==='unavailable') {
+    if (state.page==='expired') {
+      content = '<div class="df-section"><h1>유효기간이 지난 링크입니다</h1><p class="df-intro">서류 제출 링크를 다시 받아 주세요.</p></div>';
+      primary = '<a class="btn" href="index.html#/home">홈으로 이동하기</a>';
+    } else if (state.page==='qualification') {
+      content = '<div class="df-section">'+taskHeading()+'<p class="df-intro">휴대폰을 인증하면 제출 대상인지 확인할 수 있습니다.</p></div>';
+      primary = '<a class="btn" href="index.html#/service/'+esc(task.requestService)+'">제출 대상 확인하기</a>';
+    } else if (state.page==='unavailable') {
       content = '<div class="df-section"><h1>서류 제출 링크 확인</h1><p class="df-intro">안내받은 업무별 서류 제출 링크를 다시 확인해 주세요.</p></div>';
+      primary = '<a class="btn" href="index.html#/home">홈으로 이동하기</a>';
     } else if (state.page==='start') {
       content = '<div class="df-section">'+taskHeading()+preparationGuide()+timeline(1)+'</div>';
       primary = button('서류 등록하기','begin');
@@ -255,7 +266,11 @@
       content = '<div class="df-section'+(complete?' df-done':'')+'">'
         +(complete?'<span class="df-done-icon">'+icon('check')+'</span>':'')
         +status+taskHeading()+submitted+(complete?'':timeline(state.status==='received'?2:3))+'</div>';
-      primary = state.status==='supplement' ? button('서류 보완하기','begin') : button('접수 내역 확인하기','receipt');
+      const home = '<a class="btn secondary" href="index.html#/home">홈으로 이동하기</a>';
+      if (state.status === 'complete') primary = home + '<a class="btn" href="index.html#/consultation">상담원 연결하기</a>';
+      else if (state.status === 'supplement') primary = button('서류 보완하기','begin') + home;
+      else primary = button('접수 내역 확인하기','receipt') +
+        (state.status === 'received' ? button('다시 첨부하기','resubmit') : home);
     }
     main.innerHTML = content;
     actions.innerHTML = primary;
@@ -313,6 +328,36 @@
     }
     paint({keepScroll:true});
     if (state.errors.length) main.querySelector('[data-do="methods"]').focus();
+  }
+  async function checkSelectedFiles(files) {
+    const attachment = state.attachment;
+    const draft = state.draftFiles;
+    const stillEditing = () => state.page === 'attachment' && state.attachment === attachment && state.draftFiles === draft;
+    const progress = document.createElement('progress');
+    progress.max = files.length;
+    progress.setAttribute('aria-label','선택한 파일 확인 중');
+    const feedback = document.createElement('p');
+    feedback.className = 'df-file-progress';
+    feedback.setAttribute('role','status');
+    feedback.textContent = '선택한 파일을 확인하고 있습니다.';
+    feedback.append(progress);
+    actions.before(feedback);
+    const accepted = [], failed = [];
+    try {
+      for (const file of files) {
+        if (!stillEditing()) return;
+        try {
+          if (file.size <= maxBytes) await file.slice(0,1).arrayBuffer();
+          accepted.push(file);
+        } catch {
+          failed.push(file.name+' 파일을 읽을 수 없습니다. 다시 선택해 주세요.');
+        }
+        progress.value++;
+      }
+      if (!stillEditing()) return;
+      addFiles(accepted);
+      if (failed.length) { state.errors.push(...failed); paint({keepScroll:true}); }
+    } finally { feedback.remove(); }
   }
   function leaveFiles(save) {
     if (save) state.files.set(state.attachment.id,[...state.draftFiles]);
@@ -391,8 +436,28 @@
       case 'methods': methodSheet(); break;
       case 'pick': pick(id); break;
       case 'save-files': leaveFiles(true); break;
-      case 'delete-file': state.draftFiles.splice(Number(index),1); state.errors=[]; paint({keepScroll:true}); break;
-      case 'clear-files': state.draftFiles=[]; state.errors=[]; paint({keepScroll:true}); break;
+      case 'delete-file':
+      case 'clear-files':
+        if (state.page !== 'attachment') break;
+        showSheet('첨부 파일 삭제','<p>'+(action === 'clear-files' ? '첨부한 파일을 모두 삭제할까요?' : '선택한 파일을 삭제할까요?')+'</p>'+
+          '<div class="sheet-actions">'+button('취소하기','close-sheet')+
+          '<button class="btn" type="button" data-do="confirm-delete" data-index="'+esc(action === 'clear-files' ? 'all' : index)+'">삭제하기</button></div>');
+        break;
+      case 'confirm-delete':
+        if (!sheet.open || state.page !== 'attachment') break;
+        if (index === 'all') state.draftFiles=[];
+        else if (/^\d+$/.test(index)) state.draftFiles.splice(Number(index),1);
+        state.errors=[];
+        closeSheet();
+        paint({keepScroll:true,focus:true});
+        break;
+      case 'resubmit':
+        if (state.status !== 'received') break;
+        state.status = '';
+        state.receivedAt = null;
+        state.page = 'register';
+        paint({focus:true});
+        break;
       case 'variants': showSheet('업무 유형 선택',task.variants.map(v=>'<button class="df-method" type="button" data-do="variant" data-id="'+esc(v.id)+'">'+esc(v.title)+(state.variant===v?icon('check'):'')+'</button>').join('')); break;
       case 'variant': state.variant=task.variants.find(v=>v.id===id); closeSheet(); paint({keepScroll:true}); main.querySelector('[data-do="variants"]').focus({preventScroll:true}); break;
       case 'submit': submit(); break;
@@ -430,7 +495,11 @@
     }
     actions.querySelector('button').disabled=!canSubmit();
   });
-  fileInput.addEventListener('change',()=>{ if(state.attachment) addFiles(fileInput.files); fileInput.value=''; });
+  fileInput.addEventListener('change',()=>{
+    const files = Array.from(fileInput.files);
+    fileInput.value='';
+    if (state.attachment && files.length) checkSelectedFiles(files);
+  });
   sheet.addEventListener('click',event=>{ if (event.target===sheet) closeSheet(); });
   attachmentClose.addEventListener('click',()=>leaveFiles(false));
   if (switchView) {
