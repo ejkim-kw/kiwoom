@@ -381,6 +381,16 @@ button.verified-account{cursor:pointer;flex-wrap:wrap;gap:4px 8px;padding-block:
 .phone-consent[aria-invalid=true] .consent-mark{border-color:var(--critical);box-shadow:inset 0 0 0 1px var(--critical)}
 .phone-term-list{margin-bottom:20px}
 .phone-term-row{min-height:48px;font-size:1rem}
+.phone-term-document{margin-bottom:12px;font-size:1rem;line-height:1.65;word-break:keep-all;overflow-wrap:anywhere}
+.phone-term-document p{margin:0 0 12px}
+.phone-term-table{width:100%;table-layout:fixed;border-collapse:collapse;margin:0 0 20px}
+.phone-term-table caption{padding-bottom:10px;text-align:start;font-size:1.0625rem;font-weight:700}
+.phone-term-table :is(th,td){border:1px solid var(--stroke);padding:10px 8px;text-align:start;vertical-align:top}
+.phone-term-table th{width:35%;background:var(--canvas);font-weight:700}
+.phone-term-table td{background:var(--surface)}
+.phone-term-table td p{margin:8px 0 0}
+.phone-term-table td p:first-child{margin-top:0}
+.phone-term-document .text-button{display:inline-flex;align-items:center}
 .term-required{color:var(--brand);font-weight:600}
 #phone-review-hint:focus,#sheet-title[tabindex="-1"]:focus{outline:0}
 #phone-form .phone-field-error{padding:0;margin:6px 0 0;background:transparent}

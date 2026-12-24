@@ -303,7 +303,7 @@
     const name = destination.name ?? area.name;
     const cancelAction = destination.id ? 'consultation-back' : 'close-sheet';
     showSheet('상담원 연결 안내', `<p class="sheet-description">${E(name)} 상담을 담당하는 부서로 연결합니다.</p>
-      ${staffSummary(destination.skill, area.status)}
+      ${staffSummary(name, area.status)}
       <div class="sheet-actions button-row">${btn('취소하기',cancelAction,'','secondary')}${btn('상담원 연결하기','execute-skill',`data-id="${E(destination.id ?? area.id)}"`)}</div>`, {focusTitle:true});
   }
   function chooseConsultationArea(id) {
@@ -583,8 +583,58 @@
   }
   const carriers = ['SKT','KT','LG U+','SKT 알뜰폰','KT 알뜰폰','LG U+ 알뜰폰'];
   const phoneTerms = [
-    '개인정보취급동의', '본인확인서비스 이용 약관', '고유식별정보 처리 동의',
-    '통신사 이용 약관', '개인정보 제3자 동의', '개인(신용)정보 수집·이용 필수동의서 (고객여부식별용)'
+    {
+      title: '개인정보 수집·이용 및 처리 위탁 동의',
+      source: 'https://safe.ok-name.co.kr/eterms/agreement001.jsp',
+      summary: [
+        ['수집 항목', '이름, 생년월일, 성별, 내·외국인 여부, 휴대폰번호와 통신사 정보, 연계정보(CI), 중복가입확인정보(DI)를 처리합니다. 인증을 요청한 사이트, 인증 일시 등 이용 기록도 포함될 수 있습니다.'],
+        ['이용 목적', '입력한 정보가 가입자 정보와 일치하는지 확인하고 인증 문자를 보냅니다. 부정 이용 방지와 인증 관련 문의 처리에도 이용합니다.'],
+        ['처리 위탁 및 제공', '코리아크레딧뷰로(KCB)는 통신사의 위탁을 받아 본인확인을 지원합니다. 본인확인에 필요한 정보는 해당 통신사에, 인증 결과와 CI·DI 등은 인증을 요청한 서비스에 제공될 수 있습니다.'],
+        ['보유·이용 기간', 'SKT는 원칙적으로 서비스 이용 기간 동안 보유합니다. KT는 이용 목적 달성 또는 보존 기간 종료 후 파기합니다. LG U+는 인증 시점부터 2년까지 보유하며, CI·DI는 서비스 제공 후 삭제합니다. 법령상 보존 기간과 KCB의 보유 기준은 원문에서 확인할 수 있습니다.'],
+        ['동의 거부', '동의를 거부할 수 있으며, 이 경우 휴대폰 본인확인 이용이 제한될 수 있습니다.']
+      ]
+    },
+    {
+      title: '본인확인서비스 이용 약관',
+      source: 'https://safe.ok-name.co.kr/eterms/agreement002.jsp',
+      summary: [
+        ['본인확인 대행', '코리아크레딧뷰로(KCB)는 인증을 요청한 사이트와 본인확인기관 사이에서 인증을 중계하고 이용 문의를 받습니다. 본인 명의 휴대폰과 입력한 정보로 본인 여부를 확인합니다.'],
+        ['이용 시간', '서비스는 상시 제공을 원칙으로 하며, 시스템 점검이나 기술·운영상의 사유로 일시 중단될 수 있습니다.'],
+        ['정보 보호', 'KCB는 본인확인 정보를 보호할 의무가 있습니다. 정보 제공에는 이용자 동의가 필요하며, 법령에 따른 요청 등은 약관의 예외에 해당합니다.'],
+        ['이용자 권리와 의무', '본인의 인증 정보를 안전하게 관리해야 하며 타인의 정보를 도용할 수 없습니다. 본인의 의사에 반해 특정 사이트에 본인확인 정보가 제공된 사실을 알게 되면 본인확인기관 또는 KCB에 삭제를 요청할 수 있습니다.']
+      ]
+    },
+    {
+      title: '고유식별정보 처리 동의',
+      source: 'https://safe.ok-name.co.kr/eterms/agreement003.jsp',
+      summary: [
+        ['처리 항목과 목적', '통신사 등이 보유한 주민등록번호와 외국인등록번호를 이용합니다. 번호 입력 없이 휴대폰으로 본인을 확인할 수 있도록 연계정보(CI)와 중복가입확인정보(DI)를 생성하는 데 사용합니다.'],
+        ['제공 및 처리 기관', 'SKT는 NICE평가정보와 서울평가정보에, KT는 KCB와 서울평가정보에 고유식별정보를 제공할 수 있습니다. LG U+는 보유하고 있는 식별번호를 본인확인에 이용합니다.'],
+        ['보유·이용 기간', 'SKT에서 정보를 받은 기관은 CI·DI 생성 후 3개월 동안 보유하고, KT에서 정보를 받은 기관은 생성 직후 파기합니다. LG U+는 생성 시까지 이용하며, KCB는 처리 목적을 달성한 후 파기하는 것을 원칙으로 합니다. 법령에 따른 보존 예외는 원문에서 확인할 수 있습니다.'],
+        ['동의 거부', '동의를 거부할 수 있으며, 이 경우 휴대폰 본인확인 이용이 제한될 수 있습니다.']
+      ]
+    },
+    {
+      title: '통신사 이용 약관',
+      source: 'https://safe.ok-name.co.kr/eterms/agreement004.jsp',
+      summary: [
+        ['이용 가능한 회선', 'SKT, KT, LG U+는 본인 명의 휴대폰 가입 정보를 바탕으로 본인확인을 제공합니다. 법인 명의 회선 등은 해당 통신사가 정한 본인확인 등록 조건을 따릅니다.'],
+        ['본인확인 방법', '통신사가 입력 정보와 가입 정보를 대조한 뒤 문자 인증번호 등의 방법으로 본인 여부를 확인합니다. 본인확인 결과와 CI·DI 등은 인증을 요청한 서비스에 전달될 수 있습니다.'],
+        ['이용 제한', '휴대폰 이용 정지, 명의 도용, 허위 정보 입력 등에 따라 인증이 제한될 수 있습니다. 통신사 점검이나 장애로 서비스가 일시 중단될 수도 있습니다.'],
+        ['이용자와 통신사의 책임', '이용자는 정확한 본인 정보를 입력하고 인증 수단을 안전하게 관리해야 합니다. 통신사의 정보 보호, 장애 복구와 책임 범위는 통신사별 약관에서 확인할 수 있습니다.']
+      ]
+    },
+    {
+      title: '개인정보 제3자 제공 동의',
+      source: 'https://safe.ok-name.co.kr/eterms/agreement005.jsp',
+      summary: [
+        ['제공받는 곳과 목적', '알뜰폰 사업자가 휴대폰 본인확인을 위해 가입자 정보를 이용 중인 망의 통신사(SKT, KT, LG U+)에 제공합니다.'],
+        ['제공 항목', '가입자의 이름, 휴대폰번호, 생년월일, 성별과 내·외국인 여부를 제공합니다.'],
+        ['보유·이용 기간', 'KT와 LG U+는 본인확인 서비스가 끝날 때까지 이용합니다. SKT는 이미 보유 중인 정보에 대해 별도 이용 기간을 두지 않습니다.'],
+        ['동의 거부', '동의를 거부할 수 있으며, 이 경우 알뜰폰 회선으로 휴대폰 본인확인 이용이 제한될 수 있습니다.']
+      ]
+    },
+    {title: '개인(신용)정보 수집·이용 필수동의서 (고객여부식별용)'}
   ];
   const phoneLockMessage = '인증번호를 3회 잘못 입력했어요. 전체 메뉴에서 상담원 연결을 선택해 주세요.';
   function authPage(s, step, title = s.label, switching = false) {
@@ -1626,7 +1676,7 @@
   function showPhoneTerms(returnIndex) {
     const form = document.getElementById('phone-form');
     if (!form || S.sms.issued) return;
-    const rows = phoneTerms.map((title, index) =>
+    const rows = phoneTerms.map(({title}, index) =>
       `<button type="button" class="phone-term-row" data-action="phone-term" data-index="${index}"><span><span class="term-required">[필수]</span> ${E(title)}</span>${chevron()}</button>`).join('');
     S.modalContext = 'phone-terms';
     showSheet('휴대폰 인증 약관동의', `<p class="sheet-description">휴대폰 본인확인에 꼭 필요한 약관에만 동의를 받습니다.</p>
@@ -1635,9 +1685,40 @@
     if (returnIndex != null) sheet.querySelector(`[data-action="phone-term"][data-index="${returnIndex}"]`)?.focus();
   }
   function phoneTermDetail(index) {
-    if (!phoneTerms[index] || !sheet.open) return;
+    const term = phoneTerms[index];
+    if (!term || !sheet.open) return;
     S.modalContext = {termIndex:index};
-    showSheet(phoneTerms[index], `<p class="sheet-description">약관 원문을 준비 중입니다.</p>${btn('약관 목록으로 돌아가기','terms')}`, {focusTitle:true});
+    const documentBody = term.summary ? kcbTermSummary(term) : customerIdentificationConsent();
+    showSheet(term.title, `${documentBody}${btn('약관 목록으로 돌아가기','terms')}`, {focusTitle:true});
+  }
+  function kcbTermSummary({source, summary}) {
+    return `<article class="phone-term-document" aria-labelledby="sheet-title">
+      ${phoneTermTable('약관 주요 내용', summary.map(([heading, description]) => [heading, E(description)]))}
+      <a class="text-button" href="${E(source)}" target="_blank" rel="noopener noreferrer">공식 약관 원문 보기 (새 창)</a>
+    </article>`;
+  }
+  function phoneTermTable(caption, rows) {
+    const body = rows.map(([heading, content]) =>
+      `<tr><th scope="row">${E(heading)}</th><td>${content}</td></tr>`).join('');
+    return `<table class="phone-term-table"><caption>${E(caption)}</caption><tbody>${body}</tbody></table>`;
+  }
+  function customerIdentificationConsent() {
+    return `<article class="phone-term-document" aria-labelledby="sheet-title">
+      <p>키움증권과의 (금융)거래와 관련하여 키움증권이 본인의 개인(신용)정보를 수집·이용하는 경우에는 「신용정보의 이용 및 보호에 관한 법률」, 「개인정보 보호법」 등 관계 법령에 따라 본인의 동의가 필요합니다.</p>
+      ${phoneTermTable('1. 수집·이용에 관한 사항', [
+        ['수집·이용 목적', '휴대폰 본인인증을 통한 고객 여부 식별'],
+        ['보유·이용 기간', `<strong>고객 여부 식별 완료 시까지</strong>
+          <p>※ 단, 관계 법령에 따라 보존이 필요한 경우에는 해당 법령에서 정한 기간동안 보관</p>`],
+        ['거부 권리 및 불이익', `<p>귀하는 위 개인(신용)정보 수집·이용에 대해 거부하실 수 있습니다.</p>
+          <p>다만, 위 개인(신용)정보 수집·이용에 관한 동의는 “휴대폰 본인인증을 통한 고객 여부 식별”을 위한 필수적 사항이므로 동의를 거부하실 경우 고객 정보 찾기 서비스 이용이 불가능할 수 있습니다.</p>`]
+      ])}
+      ${phoneTermTable('수집·이용 항목', [
+        ['개인(신용)정보 · 일반개인정보', `CI, 고객번호, 성명, 생년월일, 성별, 휴대전화번호
+          <p>※ CI (Connecting Information) : 주민등록번호 등 민감한 개인정보를 대체하여 개인을 식별하기 위해 생성된 정보</p>`]
+      ])}
+      <p><strong>위 개인(신용)정보 수집·이용에 동의하십니까?</strong></p>
+      <a class="text-button" href="assets/customer-identification-consent.jpg" target="_blank" rel="noopener">원본 이미지 보기 (새 창)</a>
+    </article>`;
   }
   function agreePhoneTerms() {
     const form = document.getElementById('phone-form');

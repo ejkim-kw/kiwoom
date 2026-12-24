@@ -165,8 +165,13 @@ const auxiliaryServices = [
   function validAmount(v,max) {return /^(?:[1-9]\d*|[1-9]\d{0,2}(?:,\d{3})+)$/.test(v)&&Number(v.replace(/,/g,''))<=max;}
   // Keep known VDNs for matching destinations. Queue statuses are demo values.
   const consultationAreas = [
-    {id:'fraud', name:'금융사기신고', status:'보통', description:'전자금융사기 예방 및 신고',
-      destination:{vdn:'52122', skill:'전자금융사기예방'}},
+    {id:'opening', name:'계좌개설', status:'보통', description:'비대면 계좌 개설, 계좌 비밀번호 변경, 출금계좌 등록, 한도 제한 해제',
+      destination:{vdn:'52083', skill:'비대면'}},
+    {id:'system', name:'화면 문의', status:'보통', description:'화면·차트 설정, 오류, 주문 화면 및 조건검색'},
+    {id:'credentials', name:'아이디/비밀번호 · 인증서', status:'보통', description:'아이디 찾기, 비밀번호 재설정, 간편인증·공동인증서 이용'},
+    {id:'general', name:'증명서 등 일반업무', status:'혼잡', description:'증명서 발급 신청·조회와 계좌 일반 업무',
+      destination:{vdn:'52261', skill:'업무기본'}},
+    {id:'transfer-kyc', name:'이체 및 KYC', status:'보통', description:'이체·출금과 고객확인정보 등록·재수행'},
     {id:'orders', name:'주문', status:'보통', description:'국내 주식·K-OTC BB·대체거래소·애프터마켓 주문',
       selectionDescription:'국내 주식, K-OTC BB, 대체거래소·애프터마켓 중 문의할 주문 시장 선택', topics:[
       {id:'domestic-order', name:'국내주식 주문', vdn:'52041', skill:'주문', description:'국내 주식 주문 접수 여부와 체결내역 확인'},
@@ -194,16 +199,11 @@ const auxiliaryServices = [
       {id:'domestic-cfd', name:'국내주식 CFD', vdn:'52047', skill:'국내주식CFD', description:'국내 주식 CFD 거래 방법과 계좌 내역 조회 문의'},
       {id:'overseas-cfd', name:'해외주식 CFD 및 상품선물옵션', vdn:'52069', skill:'장내파생', description:'해외 주식 CFD와 상품 선물 옵션 거래 및 계좌 내역 조회 문의'}
     ]},
-    {id:'opening', name:'계좌개설', status:'보통', description:'비대면 계좌 개설, 계좌 비밀번호 변경, 출금계좌 등록, 한도 제한 해제',
-      destination:{vdn:'52083', skill:'비대면'}},
-    {id:'credentials', name:'아이디/비밀번호 · 인증서', status:'보통', description:'아이디 찾기, 비밀번호 재설정, 간편인증·공동인증서 이용'},
+    {id:'events', name:'이벤트', status:'보통', description:'이벤트 참여 방법과 혜택 확인'},
+    {id:'fraud', name:'금융사기신고', status:'보통', description:'전자금융사기 예방 및 신고',
+      destination:{vdn:'52122', skill:'전자금융사기예방'}},
     {id:'ars-order', name:'ARS 주문 이용방법', status:'보통', description:'전화 주문 신청, 주문 비밀번호 설정, 퀵넘버플러스 이용',
-      destination:{vdn:'52051', skill:'ARS이용신청'}},
-    {id:'system', name:'화면 문의', status:'보통', description:'화면·차트 설정, 오류, 주문 화면 및 조건검색'},
-    {id:'general', name:'증명서 등 일반업무', status:'혼잡', description:'증명서 발급 신청·조회와 계좌 일반 업무',
-      destination:{vdn:'52261', skill:'업무기본'}},
-    {id:'transfer-kyc', name:'이체 및 KYC', status:'보통', description:'이체·출금과 고객확인정보 등록·재수행'},
-    {id:'events', name:'이벤트', status:'보통', description:'이벤트 참여 방법과 혜택 확인'}
+      destination:{vdn:'52051', skill:'ARS이용신청'}}
   ];
   const homeNotices = [{
     id:'ipo',
