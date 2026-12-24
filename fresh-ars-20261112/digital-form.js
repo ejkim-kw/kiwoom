@@ -11,12 +11,24 @@
   }
   const defaultTask = catalog.find(item => item.id === 'rename');
   const requestedTask = params.get('task');
+  const receipts = window.DemoDocumentReceipts;
+  const receiptNumber = !switchView && receipts.validNumber(params.get('receipt')) ? params.get('receipt') : '';
+  const change = requestedTask === 'rename' ? params.get('change') : null;
   const expiresAt = Number(params.get('expires'));
-  const expired = !switchView && Number.isFinite(expiresAt) && expiresAt > 0 && expiresAt <= Date.now();
+  const linkExpired = () => !switchView && Number.isFinite(expiresAt) && expiresAt > 0 && expiresAt <= Date.now();
   let task = requestedTask === null ? defaultTask : catalog.find(item => item.id === requestedTask);
   if (requestedTask === 'rename' && params.has('change')) {
     task = window.getIdentityChangeTask(params.get('change'));
   }
+  const requestPaths = {
+    rename:'name-change' + (change && task ? '/' + change : ''),
+    isa:'documents', leverage:'documents-etp', 'overseas-leverage':'documents-overseas-etp',
+    'domestic-futures':'documents-domestic', 'overseas-futures':'documents-foreign',
+    identity:params.get('from') === 'applications' ? 'applications' :
+      params.get('from') === 'resume' ? 'resume/supplement' : 'withdrawal-status',
+    supplement:params.get('from') === 'applications' ? 'applications' : 'documents-supplement'
+  };
+  const requestPath = task?.requestService || (task && requestPaths[task.id]);
   service.innerHTML = `<header class="df-bar">
     <svg class="logo-mark" viewBox="0 0 40 48" role="img" aria-label="키움증권"><path fill="#29267a" d="M5 17h7v12l10-12h8L17 32l12 12H18l-6-8v8H5z"/><path fill="#e5007e" d="m15 12 23-8-6 25-5-9-12 14-6-6 13-13z"/></svg>
     <button id="df-back" type="button" class="icon-button" aria-label="첨부 목록 닫기" hidden></button>
@@ -33,12 +45,16 @@
   const accept = '.jpg,.jpeg,.png,.bmp,.pdf';
   function initialState() {
     const needsEligibility = task?.requestService && !switchView && params.get('eligibility') !== 'demo-approved';
+    const expired = linkExpired();
+    const saved = !expired && !needsEligibility && task && receipts.read(receiptNumber);
+    const currentReceipt = saved?.task === task?.id && saved?.change === change && saved?.expiresAt === expiresAt ? saved : null;
     return {
-      page: expired ? 'expired' : !task ? 'unavailable' : needsEligibility ? 'qualification' : 'start',
+      page: expired ? 'expired' : !task ? 'unavailable' : needsEligibility ? 'qualification' : currentReceipt ? 'status' : 'start',
       variant: task?.variants?.[0], minor: Boolean(task?.requiresMinorInfo),
       choices: new Map(), toggles: new Map(), files: new Map(), childName: '', childAccount: '', editedChildFields: new Set(),
       attachment: null, draftFiles: [], errors: [], registrationScroll: 0,
-      status: '', receivedAt: null, submittedTitles: []
+      status: currentReceipt?.status || '', receivedAt: currentReceipt ? new Date(currentReceipt.receivedAt) : null,
+      submittedTitles: currentReceipt?.titles || []
     };
   }
   const state = initialState();
@@ -94,7 +110,7 @@
   }
   const canSubmit = () => requiredDocs().every(doc => docFiles(doc).length > 0)
     && (!state.minor || (!childError('childAccount') && !childError('childName')));
-  const statusLabels = {received:'접수 완료', processing:'처리 중', supplement:'보완 처리 중', complete:'처리 완료'};
+  const statusLabels = receipts.statusLabels;
   const taskPicker = tools.querySelector('#df-task-picker');
   const taskChoices = taskPicker.querySelector('.console-options');
   taskChoices.innerHTML = catalog.map(item =>
@@ -153,13 +169,14 @@
   function timeline(active) {
     return '<ol class="df-timeline">'+steps.map((label,i) => {
       const selected = i === active-1;
-      const receipt = i===1 && state.receivedAt ? '<dl class="df-summary">'+rows([receiptTime()])+'</dl>' : '';
+      const receipt = i===1 && state.receivedAt ? '<dl class="df-summary">'+rows(receiptFacts())+'</dl>' : '';
       const issue = i===2 && state.status==='supplement' ? '<div class="df-summary"><span class="df-status-em">보완 처리 중</span></div>' : '';
       return '<li class="'+(selected?'current':i<active-1?'done':'')+'"'+(selected?' aria-current="step"':'')+'><b aria-hidden="true">'+(i<active-1?icon('check'):i+1)+'</b><strong>'+label+'</strong>'+receipt+issue+'</li>';
     }).join('')+'</ol>';
   }
-  function receiptTime() {
-    return ['접수 일시',state.receivedAt.toLocaleString('ko-KR',{dateStyle:'medium',timeStyle:'short'})];
+  function receiptFacts() {
+    return [...(receiptNumber ? [['접수번호',receiptNumber]] : []),
+      ['접수 일시',state.receivedAt.toLocaleString('ko-KR',{dateStyle:'medium',timeStyle:'short'})]];
   }
   function fileRow(file, i, draft) {
     const size = file.size<1024*1024 ? Math.max(1,Math.round(file.size/1024))+'KB' : (file.size/1024/1024).toFixed(1)+'MB';
@@ -243,7 +260,8 @@
     }
     if (state.page==='expired') {
       content = '<div class="df-section"><h1>유효기간이 지난 링크입니다</h1><p class="df-intro">서류 제출 링크를 다시 받아 주세요.</p></div>';
-      primary = '<a class="btn" href="index.html#/home">홈으로 이동하기</a>';
+      primary = requestPath ? '<a class="btn" href="index.html#/service/'+esc(requestPath)+'">제출 링크 다시 받기</a>' :
+        '<a class="btn" href="index.html#/menu">서류 제출 메뉴 보기</a>';
     } else if (state.page==='qualification') {
       content = '<div class="df-section">'+taskHeading()+'<p class="df-intro">휴대폰을 인증하면 제출 대상인지 확인할 수 있습니다.</p></div>';
       primary = '<a class="btn" href="index.html#/service/'+esc(task.requestService)+'">제출 대상 확인하기</a>';
@@ -369,11 +387,21 @@
     main.querySelector('[data-do="upload"][data-id="'+CSS.escape(id)+'"]')?.focus({preventScroll:true});
   }
   function submit() {
-    if (!canSubmit()) return;
+    if (state.page !== 'register' || !canSubmit()) return;
+    if (linkExpired()) {
+      state.page = 'expired';
+      paint({focus:true});
+      return;
+    }
     state.submittedTitles = requiredDocs().map(doc=>doc.title);
     state.receivedAt = new Date();
     state.status = 'received'; state.page = 'status';
+    saveReceipt();
     paint({focus:true});
+  }
+  function saveReceipt() {
+    receipts.save(receiptNumber, {task:task.id, change, expiresAt, receivedAt:state.receivedAt.getTime(),
+      status:state.status, titles:state.submittedTitles});
   }
   function sample() {
     closeTools();
@@ -413,6 +441,8 @@
             const url = new URL(location.href);
             url.searchParams.set('task', next.id);
             url.searchParams.delete('change');
+            url.searchParams.delete('receipt');
+            url.searchParams.delete('from');
             location.assign(url.href);
             break;
           }
@@ -461,13 +491,13 @@
       case 'variants': showSheet('업무 유형 선택',task.variants.map(v=>'<button class="df-method" type="button" data-do="variant" data-id="'+esc(v.id)+'">'+esc(v.title)+(state.variant===v?icon('check'):'')+'</button>').join('')); break;
       case 'variant': state.variant=task.variants.find(v=>v.id===id); closeSheet(); paint({keepScroll:true}); main.querySelector('[data-do="variants"]').focus({preventScroll:true}); break;
       case 'submit': submit(); break;
-      case 'receipt': showSheet('접수 내역','<h3>'+esc(task.title)+'</h3><dl class="df-summary">'+rows([receiptTime(),['제출 서류',state.submittedTitles.join(', ')],['처리 상태',statusLabels[state.status]]])+'</dl><div class="sheet-actions">'+button('확인하기','close-sheet')+'</div>'); break;
+      case 'receipt': showSheet('접수 내역','<h3>'+esc(task.title)+'</h3><dl class="df-summary">'+rows([...receiptFacts(),['제출 서류',state.submittedTitles.join(', ')],['처리 상태',statusLabels[state.status]]])+'</dl><div class="sheet-actions">'+button('확인하기','close-sheet')+'</div>'); break;
       case 'sample': sample(); break;
       case 'reset': resetForm(); break;
       case 'set-status':
         if (!state.receivedAt || !Object.hasOwn(statusLabels,id)) break;
         closeTools();
-        state.status=id; state.page='status'; paint({focus:!desktop.matches}); break;
+        state.status=id; state.page='status'; saveReceipt(); paint({focus:!desktop.matches}); break;
     }
   });
   main.addEventListener('change',event=>{

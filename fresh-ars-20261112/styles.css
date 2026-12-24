@@ -176,10 +176,10 @@ button svg{pointer-events:none}
 :is(.search-page,.menu-page) .search-box:focus-within input{padding-block:13px}
 #search-form:focus-within button[type=submit]{color:var(--brand)}
 #search-results{flex:1}
-#search-results:has(.search-empty){display:grid;place-items:center}
 .search-empty{width:100%;overflow-wrap:anywhere}
 .search-empty>svg{color:var(--subtle)}
 .search-empty p{margin:0}
+.search-help-actions{margin-top:12px}
 .search-discovery{padding:24px var(--gutter) 0}
 .search-discovery h2{display:flex;align-items:center;gap:6px;margin:0 0 8px}
 .search-discovery h2 svg{width:20px;height:20px;color:var(--brand)}
@@ -299,7 +299,11 @@ button svg{pointer-events:none}
 .account-choice input:focus,.option-card input:focus,.upload input[type=file]:focus{outline:none}
 .field input:disabled{background:#f5f6f8;color:var(--subtle);cursor:not-allowed}
 .account-password-field input,.account-choice{min-height:max(52px,calc(1.5rem + 30px))}
-.account-password-field[hidden] ~ [data-password="account"]{display:none}
+.account-password-field[hidden] ~ [data-password="account"]:has(+ #account-lock-help[hidden]){display:none}
+.auth-recovery{margin-top:8px;text-align:center}
+.purpose-recovery{padding:12px var(--gutter);border-radius:12px;background:var(--page-canvas)}
+.purpose-recovery[hidden]{display:none}
+.purpose-recovery p{margin:0}
 .account-reselect{display:none;padding:0 12px}
 .account-choices:has(+.account-password-field[hidden]){margin-bottom:22px}
 .account-options:has(input:checked)>.account-choice:not(:has(input:checked)),
@@ -457,10 +461,6 @@ button.verified-account{cursor:pointer;flex-wrap:wrap;gap:4px 8px;padding-block:
 .purpose-answers input:focus-visible+span{outline:2px solid var(--selected);outline-offset:2px}
 .detail-card .card-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
 .detail-card .card-top h2{margin:0}
-.cdd-result{margin:0;word-break:keep-all;overflow-wrap:anywhere}
-.cdd-result .status-badge{flex:none}
-.cdd-result .lead{margin:0}
-.cdd-result .btn{margin-top:16px}
 .withdrawal-issue .card-top{align-items:flex-start;margin-bottom:16px}
 .detail-screen:has(.traffic-page){background:var(--surface)}
 .traffic-page>h2{margin:0 0 8px;word-break:keep-all}
@@ -591,17 +591,6 @@ button.traffic-item:active{background:#f6f5ff;border-color:var(--selected)}
 .result .facts{text-align:left}
 .result .btn{margin-top:20px}
 .result .btn+.btn{margin-top:10px}
-.sale-loan .facts dt{flex-shrink:1}
-.sale-loan #work-form>.btn{margin-top:12px}
-.app-shell:has(>.result.sale-loan){display:flex;flex-direction:column}
-.result.sale-loan{padding:24px var(--gutter)}
-.result.sale-loan .result-icon{width:56px;height:56px;margin-bottom:16px}
-.result.sale-loan h1{margin:0 0 8px}
-.result.sale-loan .detail-card{text-align:left}
-.result.sale-loan .detail-card h2{font-size:1rem;letter-spacing:normal}
-.result.sale-loan .callout{text-align:left}
-.result.sale-loan+.sticky-actions{position:sticky;inset-inline:auto;margin-top:auto;transform:none}
-.result.sale-loan+.sticky-actions>.btn{margin-top:4px}
 .app-shell:has(.document-link-result){display:flex;flex-direction:column}
 .document-link-result{display:grid;align-content:center;justify-items:center;flex:1}
 .document-link-result .result-icon{background:#eeedff;color:var(--brand)}

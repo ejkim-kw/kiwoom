@@ -255,4 +255,35 @@
     }]
   ]);
   window.getIdentityChangeTask = change => changeTasks.get(change);
+
+  const receiptPrefix = 'fresh-ars-demo-receipt:';
+  const receiptPattern = /^DF-[A-Z0-9]{6,12}-[A-Z0-9]{8}$/;
+  const statusLabels = {received:'접수 완료', processing:'처리 중', supplement:'보완 처리 중', complete:'처리 완료'};
+  // These records contain demo metadata only. Identity, account and file data stay out of storage.
+  window.DemoDocumentReceipts = {
+    prefix:receiptPrefix,
+    statusLabels,
+    validNumber: number => receiptPattern.test(number),
+    create(issuedAt) {
+      const suffix = Math.random().toString(36).slice(2,10).toUpperCase().padEnd(8,'0');
+      return `DF-${issuedAt.toString(36).toUpperCase()}-${suffix}`;
+    },
+    read(number) {
+      if (!receiptPattern.test(number)) return null;
+      try {
+        const key = receiptPrefix + number;
+        const receipt = JSON.parse(localStorage.getItem(key) || 'null');
+        if (receipt?.expiresAt <= Date.now()) localStorage.removeItem(key);
+        if (receipt?.expiresAt > Date.now() && Number.isFinite(receipt.receivedAt) &&
+            Object.hasOwn(statusLabels,receipt.status) && Array.isArray(receipt.titles)) return receipt;
+      } catch (_) { /* Storage can be unavailable in a local preview. */ }
+      return null;
+    },
+    save(number, { task, change, expiresAt, receivedAt, status, titles }) {
+      if (!receiptPattern.test(number) || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) return;
+      try {
+        localStorage.setItem(receiptPrefix + number, JSON.stringify({task, change, expiresAt, receivedAt, status, titles}));
+      } catch (_) { /* The current tab still shows its receipt. */ }
+    }
+  };
 })();

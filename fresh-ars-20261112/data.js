@@ -15,7 +15,6 @@
   const rows = [
     {"id":"info","group":"personal","original":"내 정보 확인하기","label":"내 정보 확인하기","level":3,"channels":["app","staff"],"description":"등록된 고객정보와 보유 계좌를 한곳에서 볼 수 있습니다.","keywords":"계좌번호 아이디 ID 주소 연락처 장기미접속 마케팅","kind":"info","features":["연락처·주소와 마케팅 수신매체 확인","계좌별 연결 은행계좌와 아이디 상태 확인"]},
     {"id":"name-change","group":"personal","original":"이름·주민번호 변경","label":"이름 주민번호 바꾸기","level":3,"channels":["staff"],"description":"이름이나 주민등록번호가 바뀌었을 때 등록 정보를 변경합니다.","keywords":"개명 주민등록번호 변경","kind":"name-change","features":["조회한 계좌의 개명 신청 가능 여부 확인","변경 항목에 맞는 서류 제출 URL 받기"]},
-    {"id":"cdd","group":"personal","original":"고객확인정보 등록하기","label":"고객확인정보(CDD/EDD) 등록하기","level":3,"channels":["app","staff"],"description":"본인인증 후 선택한 계좌의 고객확인정보 등록 상태를 확인할 수 있습니다.","keywords":"CDD EDD KYC 고객확인 고객확인정보 등록 대상 재수행","kind":"cdd","features":["등록 또는 재수행이 필요한지 확인","대상자라면 영웅문S#에서 등록"]},
     {"id":"resume","group":"requests","original":"계좌개설 이어하기","label":"계좌 개설 진행 내역","level":2,"channels":["staff","opening"],"description":"중단한 계좌 개설을 이어서 진행할 수 있습니다.","keywords":"계좌 개설 이어하기","kind":"resume","features":["현재 단계와 남은 절차 확인","계좌 개설 앱으로 이동"]},
     {"id":"applications","group":"requests","original":"비대면업무 신청내역","label":"비대면 업무 신청 내역","level":2,"channels":["staff","opening"],"description":"비대면으로 신청한 업무의 진행 상황을 확인합니다.","keywords":"비대면 접수현황 신청 진행","kind":"applications","features":["신청한 업무와 처리 상태 확인","보완 요청 내용 확인·서류 제출"]},
     {"id":"certificate-history","group":"requests","original":"증명서 신청내역","label":"증명서 신청 내역","level":3,"channels":["staff"],"description":"발급을 신청한 증명서를 한곳에서 볼 수 있습니다.","keywords":"서류 발급현황 증명서 내역","kind":"certificate-history","features":["접수번호와 신청 정보 확인","새 증명서 선택"]},
@@ -42,7 +41,6 @@
     {"id":"documents-domestic","group":"submission","original":"국내선물옵션 거래확인서","label":"국내 선물 옵션 거래 확인서","level":3,"channels":["staff"],"description":"국내 선물 옵션 적격 투자자 등록에 필요한 증빙을 제출합니다.","keywords":"국내 선물 옵션 거래 확인서 서류 제출","kind":"documents","features":["국내 선물 옵션 등록 신청 상태 확인","증빙서류 제출 URL 받기"],"formTask":"domestic-futures"},
     {"id":"documents-foreign","group":"submission","original":"해외선물옵션 거래확인서","label":"해외 선물 옵션 거래 확인서","level":3,"channels":["staff"],"description":"해외 선물 옵션 적격 투자자 등록에 필요한 증빙을 제출합니다.","keywords":"해외 선물 옵션 거래 확인서 서류 제출","kind":"documents","features":["해외 선물 옵션 등록 신청 상태 확인","증빙서류 제출 URL 받기"],"formTask":"overseas-futures"},
     {"id":"unpaid","group":"credit","original":"미수금 확인하기","label":"미수금 조회","level":3,"channels":["app","staff"],"description":"현재 계좌에 추가로 입금할 금액이 있는지 확인합니다.","keywords":"미수금 반대매매","kind":"unpaid","features":["미수금과 입금 필요 금액 조회","미수금 처리 상태 확인"]},
-    {"id":"sale-collateral-loan","group":"credit","label":"매도담보대출 신청","level":3,"channels":["staff"],"description":"인증한 계좌의 미수금과 대출 가능 금액을 확인하고 매도담보대출을 신청합니다.","keywords":"매도 담보 대출 주식 매도 대금 미수금 신청","features":["현재 계좌의 미수금과 대출 가능 금액 조회","대출 신청 금액과 예상 이자 확인"]},
     {"id":"extension","group":"credit","original":"신용/대출 만기연장","label":"신용/대출 만기 연장","level":3,"channels":["staff"],"description":"만기가 다가오는 대출의 연장을 신청합니다.","keywords":"신용 대출 만기 연장","kind":"extension","features":["대출금액과 연장 후 만기일 확인","연장 가능 대출 신청"]},
     {"id":"repayment","group":"credit","original":"신용/대출 현금상환","label":"신용/대출 현금 상환","level":3,"channels":["app","staff"],"description":"계좌에 있는 예수금으로 대출금을 상환합니다.","keywords":"신용 대출 현금 상환","kind":"repayment","features":["대출 잔액과 상환 가능 금액 조회","일부 금액 또는 전액 상환 신청"]},
     {"id":"rights","group":"subscription","original":"유상청약","label":"유상 청약","level":1,"channels":["app","staff","ivr"],"description":"유상 청약에 필요한 정보와 이용 방법을 안내합니다.","keywords":"유상증자 청약 권리","kind":"rights","features":["청약 전 확인할 권리·수량·납입 금액 안내","청약을 신청할 이용 방법 선택"],"faqAction":"유상 청약 신청하기"},
@@ -122,7 +120,6 @@ const auxiliaryServices = [
   const featureHighlights = {
     info: [['연락처·주소', '마케팅 수신매체'], ['연결 은행계좌', '아이디 상태']],
     'name-change': [['개명 신청 가능 여부'], ['서류 제출 URL']],
-    cdd: [['등록', '재수행'], ['영웅문S#']],
     resume: [['현재 단계', '남은 절차'], ['계좌 개설 앱']],
     applications: [['신청한 업무', '처리 상태'], ['보완 요청', '서류 제출']],
     'certificate-history': [['접수번호', '신청 정보'], ['새 증명서']],
@@ -151,7 +148,6 @@ const auxiliaryServices = [
     'documents-derivatives': [['제출할 시장'], ['거래 확인서', '제출 URL']],
     'documents-supplement': [['보완 요청 사유', '대상 서류'], ['보완 서류 제출 URL']],
     unpaid: [['미수금', '입금 필요 금액'], ['처리 상태']],
-    'sale-collateral-loan': [['미수금', '대출 가능 금액'], ['신청 금액', '예상 이자']],
     extension: [['대출금액', '연장 후 만기일'], ['연장 가능 대출']],
     repayment: [['대출 잔액', '상환 가능 금액'], ['일부 금액', '전액 상환']],
     otp: [['제조사·일련번호', '등록일'], ['이용 상태', '분실 신고 방법']],
@@ -160,7 +156,15 @@ const auxiliaryServices = [
   function service(id) {return services.find(s=>s.id===id)||auxiliaryServices.find(s=>s.id===id);}
   function authStep(id,auth) {const s=service(id);return !s?'invalid':s.level===1?null:!auth.phone?'phone':s.level===3&&!auth.account?'account':null;}
   function normalizeSearch(text) {
-    return text.replace(/[\s·/]/g, '').toLowerCase();
+    return text.replace(/[\s·/?!.,~…]/g, '').toLowerCase();
+  }
+  const customerSearch = [
+    { pattern:/비번|비밀번호.*(잊|까먹|기억.*안)/, services:['password-change'] },
+    { pattern:/돈(을)?(못(빼|찾)|안빠)|출금(이)?(안|못)|돈(이)?안나/, services:['withdrawal-status'] },
+    { pattern:/문자(가)?(안(와|왔|오)|못받|안받)|인증번호(가|를)?(안(와|왔|오)|못받|안받)/, help:'sms' }
+  ];
+  function customerSearchMatch(query) {
+    return customerSearch.find(item => item.pattern.test(normalizeSearch(query)));
   }
   function search(query, {menuOnly = false} = {}) {
     if (!query.trim()) return menuOnly ? services : [];
@@ -184,7 +188,12 @@ const auxiliaryServices = [
     const questions = services.flatMap(item => (item.faq || []).filter(([question, answer]) =>
       [question, answer].some(text => normalizeSearch(text).includes(term))
     ));
-    return {menus, related, questions};
+    const suggestion = customerSearchMatch(query);
+    for (const id of suggestion?.services || []) {
+      const item = service(id);
+      if (item && !menus.includes(item) && !related.includes(item)) related.push(item);
+    }
+    return {menus, related, questions, help:suggestion?.help};
   }
   function validAmount(v,max) {return /^(?:[1-9]\d*|[1-9]\d{0,2}(?:,\d{3})+)$/.test(v)&&Number(v.replace(/,/g,''))<=max;}
   // Keep known VDNs for matching destinations. Queue statuses are demo values.

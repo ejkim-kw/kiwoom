@@ -19,16 +19,12 @@
     {label:'증명서 신청 내역', action:'service', id:'certificate-history'}
   ];
   const E=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const loanAmountUnit = 10_000;
-  const saleLoanRates = {threshold:20_000_000, atOrBelow:0.0585, above:0.0735};
-  const demoLoanRepaymentDays = 2;
   const demoDocumentLinkLifetime = 7 * 86_400_000;
-  const formatAnnualRate = rate => `연 ${(rate * 100).toFixed(2)}%`;
   const formatWon = amount => `${amount.toLocaleString('ko-KR')}원`;
   const demoAccounts = [
-    { id: '12345678', name: '위탁종합', number: '1234-5678', bank: '국민은행', bankTail: '67890', loginId: 'kwkim01', inactiveId: true, kycComplete: true, returned: false, unpaidAmount: 150_000, saleCollateralLimit: 30_000_000 },
-    { id: '87654321', name: 'ISA', number: '8765-4321', bank: '신한은행', bankTail: '21876', loginId: 'kwkim02', inactiveId: false, kycComplete: false, returned: false, unpaidAmount: 150_000, saleCollateralLimit: 95_000 },
-    { id: '24681357', name: '연금저축', number: '2468-1357', bank: '우리은행', bankTail: '03579', loginId: 'kwkim03', inactiveId: false, kycComplete: true, kycRenewalRequired: true, returned: true, unpaidAmount: 150_000, saleCollateralLimit: 0 }
+    { id: '12345678', name: '위탁종합', number: '1234-5678', bank: '국민은행', bankTail: '67890', loginId: 'kwkim01', inactiveId: true, kycComplete: true, returned: false, unpaidAmount: 150_000 },
+    { id: '87654321', name: 'ISA', number: '8765-4321', bank: '신한은행', bankTail: '21876', loginId: 'kwkim02', inactiveId: false, kycComplete: false, returned: false, unpaidAmount: 150_000 },
+    { id: '24681357', name: '연금저축', number: '2468-1357', bank: '우리은행', bankTail: '03579', loginId: 'kwkim03', inactiveId: false, kycComplete: true, returned: true, unpaidAmount: 150_000 }
   ];
   const S={auth:{phone:false,account:false},phone:{},sms:{issued:0,attempts:0},accounts:[],selectedAccount:'',authStartedFor:null,accountAttempts:0,expanded:null,query:'',menuQuery:'',drafts:{},files:{},records:[],outcomes:{},review:null,unlocked:new Set(),endReason:null,large:false,recent:[],returnFocus:null,modalContext:null};
   let authScenario = 'ready';
@@ -180,7 +176,8 @@
     const certificateGuide = id === 'password-change' && topic === 'certificate';
     const hasTopic = bankLookup || certificateGuide || Object.hasOwn(service.faqTopics || {}, topic);
     const fromPasswordScenario = fromScenario || ((bankLookup || certificateGuide) && history.state?.fromPasswordScenario);
-    const state = id === 'password-change' || bankLookup ? {fromPasswordScenario: Boolean(fromPasswordScenario)} : undefined;
+    const state = {fromPasswordScenario: Boolean(fromPasswordScenario)};
+    if (route().page === 'search') state.searchScroll = V.scrollY || 0;
     go(`service/${id}${hasTopic ? '/' + topic : ''}`, state);
   }
   function menuLink(service, action = 'service') {
@@ -280,7 +277,8 @@
     return `${top(title, {mode:'back'})}<main id="main" class="content traffic-page">
       <h2>${heading}</h2><p class="lead">${lead}</p>
       <ul class="traffic-skills" aria-label="${consultation ? '상담 분야 선택' : '상담 분야별 혼잡도'}">${cards}</ul>
-      ${demoNote('상담 분야별 혼잡도는 고정 시연값이며 실제 고객센터와 연동되지 않습니다.')}</main>`;
+      ${demoNote('상담 분야별 혼잡도는 고정 시연값이며 실제 고객센터와 연동되지 않습니다.')}</main>
+      ${consultation ? '' : sticky(btn('상담원 연결하기','consultation'))}`;
   }
 
   function staffSummary(name, status = '보통') {
@@ -424,9 +422,10 @@
   }
   function searchResults(sections) {
     if (!S.query) return searchSuggestions();
-    const {menus, related, questions} = sections;
-    if (!menus.length && !related.length && !questions.length) return `<div class="empty-state search-empty">
-      ${icon('warning')}<h2>“${E(S.query)}” 검색 결과가 없습니다.</h2><p>검색어가 정확한지 확인해 주세요.</p></div>`;
+    const {menus, related, questions, help} = sections;
+    if (!menus.length && !related.length && !questions.length && !help) return `<div class="empty-state search-empty">
+      ${icon('warning')}<h2>“${E(S.query)}” 검색 결과가 없습니다.</h2><p>아래 메뉴에서 찾거나 상담원에게 문의해 주세요.</p>
+      <div class="search-help-actions">${btn('상담원 연결하기','consultation','','secondary')}</div></div>${searchSuggestions()}`;
     const searchCharacters = Array.from(S.query.replace(/[\s·/]/g, ''));
     const escapedCharacters = searchCharacters.map(char => char.replace(/[.*+?^\${}()|[\]\\]/g, '\\$&'));
     const pattern = new RegExp(`(${escapedCharacters.join('[\\s·/]*')})`, 'gi');
@@ -436,8 +435,11 @@
       <span><strong>${highlight(item.label)}</strong><small>${highlight(groupName(item.group))}</small></span>${chevron()}</button>`).join('');
     const faqRows = questions.map(([question,answer]) => `<details class="faq search-faq">
       <summary><span class="q">Q</span><span>${highlight(question)}</span>${icon('down','chevron')}</summary><p class="faq-answer">${E(answer)}</p></details>`).join('');
+    const helpLink = help === 'sms' ? `<section class="search-result-group"><h2 class="count">휴대폰 인증 도움말</h2>
+      <button type="button" class="list-row" data-action="sms-help" aria-haspopup="dialog" aria-controls="sheet">
+        <strong>인증 문자가 오지 않을 때</strong>${chevron()}</button></section>` : '';
     return section('메뉴', menus, resultRows(menus)) + section('연관 메뉴', related, resultRows(related)) +
-      section('자주 찾는 질문', questions, faqRows) + searchChatbots();
+      section('자주 찾는 질문', questions, faqRows) + helpLink + searchChatbots();
   }
   function searchPage() {
     return `${top('검색', {mode:'back'})}<main id="main" class="content search-page"><div class="search-dock">
@@ -447,10 +449,19 @@
       <button type="submit" aria-label="검색하기">${icon('search')}</button></form></div>
       <span class="visually-hidden" id="search-status" role="status"></span><div id="search-results">${searchResults(D.searchSections(S.query))}</div></main>`;
   }
+  function showSmsHelp() {
+    const inAuth = document.getElementById('phone-code');
+    if (!inAuth && route().page !== 'search') return;
+    showSheet('인증 문자 수신 안내', `<ul class="notice-list">
+      <li>입력한 휴대폰 번호와 통신사가 맞는지 확인해 주세요. 알뜰폰은 가입한 통신망의 알뜰폰 항목을 선택합니다.</li>
+      <li>문자 차단 목록과 스팸함을 확인한 뒤 인증번호를 다시 받아 주세요.</li>
+      <li>인증번호 입력이 잠겼거나 문자가 계속 오지 않으면 상담원에게 문의해 주세요.</li>
+      </ul>${inAuth ? staffContactLink(current()) : btn('상담원 연결하기','consultation','','secondary')}`, {focusTitle:true});
+  }
   function updateSearch(query) {
     S.query = query.trim().slice(0, 80);
     const sections = D.searchSections(S.query);
-    const count = sections.menus.length + sections.related.length + sections.questions.length;
+    const count = sections.menus.length + sections.related.length + sections.questions.length + Number(Boolean(sections.help));
     document.getElementById('search-clear').hidden = !S.query;
     document.getElementById('search-results').innerHTML = searchResults(sections);
     document.getElementById('search-status').textContent = S.query ? `검색 결과 ${count}건` : '';
@@ -519,7 +530,7 @@
       : service.level === 3 ? '휴대폰과 계좌 비밀번호로 본인을 확인합니다.' : '본인 명의의 휴대폰 인증이 필요합니다.';
     const target = `data-id="${E(service.id)}"`;
     const contact = service.id === 'withdrawal-status' ? staffContactLink(service) :
-      service.id !== 'cdd' && service.channels.length ? otherMethodsLink(service) : '';
+      service.channels.length ? otherMethodsLink(service) : '';
     const checklistTitle = intro?.checklistTitle ? `<h2 class="intro-checklist-title">${E(intro.checklistTitle)}</h2>` : '';
     return `<div class="service-entry">${top(groupName(service.group), {context:true})}<main id="main" class="content service-intro">
       <h1>${E(intro?.title ?? service.label)}</h1>
@@ -574,7 +585,7 @@
       <div class="account-options">${options}<button type="button" class="account-reselect" data-action="reselect-account"><span class="status-badge account-change-badge">다시 선택</span></button></div></fieldset>`;
   }
   const accountPinPattern = /^\d{4,8}$/;
-  const accountLockMessage = '계좌 인증을 3회 실패했습니다. 비밀번호 재설정 방법을 확인해 주세요.';
+  const accountLockMessage = '계좌 인증을 3회 실패했습니다. 비밀번호를 재설정하거나 상담원에게 문의해 주세요.';
   function accountFields(switching, verifiedOnly) {
     const choices = accountChoices();
     if (verifiedOnly) return choices;
@@ -584,7 +595,8 @@
         <input id="account-pin" name="password" type="password" inputmode="numeric" minlength="4" maxlength="8" autocomplete="off" aria-label="계좌 비밀번호" aria-describedby="account-instruction" placeholder="계좌비밀번호 (숫자 4~8자리)"${chosen ? '' : ' disabled'}>
       </div>
       <button class="btn" type="submit" disabled${chosen ? '' : ' hidden'}>계좌 인증하기</button>
-      <button type="button" class="other-methods-link" data-action="channel" data-id="password-change" data-channel="app" data-password="account" aria-haspopup="dialog" aria-controls="sheet">비밀번호를 잊으셨나요?${chevron()}</button>
+      <button type="button" class="other-methods-link" data-action="channel" data-id="password-change" data-channel="app" data-password="account" aria-haspopup="dialog" aria-controls="sheet">${S.accountAttempts >= 3 ? '계좌 비밀번호 재설정하기' : '비밀번호를 잊으셨나요?'}${chevron()}</button>
+      <div id="account-lock-help" class="auth-recovery"${S.accountAttempts >= 3 ? '' : ' hidden'}>${staffContactLink(current())}</div>
       ${demoNote('표시된 보유 계좌와 인증 결과는 시연값입니다.')}`;
   }
   function accountInstruction(chosen) {
@@ -646,7 +658,11 @@
     },
     {title: '개인(신용)정보 수집·이용 필수동의서 (고객여부식별용)'}
   ];
-  const phoneLockMessage = '인증번호를 3회 잘못 입력했어요. 전체 메뉴에서 상담원 연결을 선택해 주세요.';
+  const phoneLockMessage = '인증번호를 3회 잘못 입력했습니다. 상담원에게 본인확인 방법을 문의해 주세요.';
+  function phoneLockHelp() {
+    return `<div id="phone-lock-help" class="auth-recovery"${S.sms.attempts >= 3 ? '' : ' hidden'}>
+      ${staffContactLink(current())}</div>`;
+  }
   function authExceptionPage(service) {
     if (accountLookupTimer !== null) {
       return `${top(service.label)}<main id="main" class="content">
@@ -689,7 +705,9 @@
         </div>
         </div>${error('code')}</div>
         <button class="btn" type="submit" disabled>휴대폰 인증하기</button>
-        <button type="button" class="other-methods-link" data-action="request-code"${S.sms.attempts >= 3 ? ' disabled' : ''}>인증번호 다시받기${chevron()}</button>`;
+        <button type="button" class="other-methods-link" data-action="request-code"${S.sms.attempts >= 3 ? ' disabled' : ''}>인증번호 다시받기${chevron()}</button>
+        <button type="button" class="other-methods-link" id="sms-delivery-help" data-action="sms-help" aria-haspopup="dialog" aria-controls="sheet"${S.sms.attempts >= 3 ? ' hidden' : ''}>인증 문자가 오지 않나요?${chevron()}</button>
+        ${phoneLockHelp()}`;
     }
     const p = {...S.phone, phone:S.phone.phone ?? demoIncomingPhone};
     const errors = phoneErrors(p);
@@ -708,7 +726,8 @@
       ${group('phone', phoneVisible, field('phone','휴대폰 번호',{value:p.phone,placeholder:'숫자 11자리',inputmode:'numeric',maxlength:11}))}
       ${group('consent', phoneVisible && !ready && (!errors.phone || p.consent), consent)}
       <div data-phone-lock class="form-error phone-field-error"${S.sms.attempts >= 3 ? '' : ' hidden'}>${E(phoneLockMessage)}</div>
-      <button class="btn" type="submit"${ready ? '' : ' disabled'}${phoneVisible ? '' : ' hidden'}>인증번호 요청하기</button>`;
+      <button class="btn" type="submit"${ready ? '' : ' disabled'}${phoneVisible ? '' : ' hidden'}>인증번호 요청하기</button>
+      ${phoneLockHelp()}`;
   }
   function remaining(){const seconds=Math.max(0,180-Math.floor((Date.now()-S.sms.issued)/1000));return `${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`;}
   function amountCard(title,amount,items=[]){return `<div class="detail-card"><h2>${E(title)}</h2><p class="number-large">${E(amount)}<span>원</span></p>${facts(items)}</div>`;}
@@ -776,44 +795,6 @@
         callout(extension ? '연장할 수 있는 대출이 없습니다.' : '상환에 사용할 수 있는 예수금이 없습니다.','warning')}
       ${demoNote('대출 잔고, 이자, 만기일과 신청 결과는 시연 데이터입니다.')}`;
   }
-  function maximumSaleCollateralAmount(account) {
-    return Math.floor(account.saleCollateralLimit / loanAmountUnit) * loanAmountUnit;
-  }
-  function saleCollateralLoan(service) {
-    const account = selectedAccount();
-    if (!account?.verified) return callout('계좌를 인증한 후 다시 조회해 주세요.', 'warning');
-
-    const {unpaidAmount, saleCollateralLimit} = account;
-    const maximum = maximumSaleCollateralAmount(account);
-    const suggested = Math.min(Math.ceil(unpaidAmount / loanAmountUnit) * loanAmountUnit, maximum);
-    const notice = maximum > 0 && maximum < unpaidAmount
-      ? callout(`최대 금액을 신청해도 미수금 ${formatWon(unpaidAmount - maximum)}이 남습니다. 남은 미수금을 반드시 확인해 주세요.`, 'warning')
-      : '';
-    const limitCard = amountCard('대출 가능 금액', saleCollateralLimit.toLocaleString('ko-KR'), [
-      ['최대 신청 금액', formatWon(maximum)]
-    ]);
-    const id = service.id;
-    let action;
-    if (S.outcomes[id]) {
-      action = btn('신청 결과 확인하기', 'view-loan-result', `data-id="${id}"`);
-    } else if (maximum === 0) {
-      action = callout('이 계좌에서 신청할 수 있는 대출 금액이 없습니다. 남은 미수금과 입금 방법은 상담원에게 확인해 주세요.', 'warning');
-    } else {
-      action = `<form id="work-form" data-id="${id}" novalidate>
-        ${field('amount', '대출 신청 금액', {
-          value: S.drafts[id]?.amount ?? (suggested ? suggested.toLocaleString('ko-KR') : ''),
-          inputmode: 'numeric', placeholder: '금액을 입력해 주세요.',
-          hint: `1만 원 단위로 최대 ${formatWon(maximum)}까지 신청할 수 있습니다.`
-        })}
-        <p class="hint">${formatWon(saleLoanRates.threshold)} 이하 ${formatAnnualRate(saleLoanRates.atOrBelow)}<br>
-          ${formatWon(saleLoanRates.threshold)} 초과 ${formatAnnualRate(saleLoanRates.above)}<br>
-          예상 이자는 ${demoLoanRepaymentDays}일 기준으로 계산합니다.</p>
-        <button class="btn" type="submit">대출 신청하기</button>
-      </form>`;
-    }
-    return `${unpaidCard(account)}${limitCard}${notice}${action}
-      ${demoNote('미수금, 대출 한도, 금리와 신청 결과는 시연 값입니다.')}`;
-  }
   const identityKinds = {name:'이름', resident:'주민등록번호', both:'이름·주민등록번호'};
   const hasNameChange = kind => kind === 'name' || kind === 'both';
   function currentIdentityKind() {
@@ -876,7 +857,7 @@
     if (stage === 'history' || stage === 'history-sample') return identityHistory(stage === 'history-sample');
     const outcome = S.outcomes[service.id];
     if (stage === 'link' && outcome?.linkIssued && canRequestIdentityLink(account, outcome.change)) {
-      return documentLinkResult(service, digitalFormURL('rename', {change:outcome.change, issuedAt:outcome.issuedAt}));
+      return documentLinkResult(service, digitalFormURL('rename', outcome), outcome.receiptNumber);
     }
     // A link result may be opened again after its session data has been cleared.
     if (!currentIdentityKind()) history.replaceState(null, '', '#/service/name-change');
@@ -907,25 +888,27 @@
       ${checks}${body}
       <div class="work-actions">${btn('변경 신청 내역 확인하기','identity-history','','secondary')}</div>${assistance}</main>`;
   }
-  const identityStatuses = ['서류 등록','접수 완료','처리 중','보완 처리 중','제출 완료'];
+  const identityStatuses = ['서류 등록','접수 완료','처리 중','보완 처리 중','처리 완료'];
   function identityHistory(sample) {
     const kind = history.state?.identityKind;
     const label = Object.hasOwn(identityKinds,kind) ? identityKinds[kind] : '변경';
     const records = historyRecords('identity-change').filter(record => !kind || record.change === kind);
     const entries = sample ? [
       {number:'CH-000105', date:'2026.12.24 09:30', status:'보완 처리 중'},
-      {number:'CH-000092', date:'2026.12.18 10:00', status:'제출 완료'}
+      {number:'CH-000092', date:'2026.12.18 10:00', status:'처리 완료'}
     ] : records;
     const cards = entries.map(record => {
-      const statusIndex = identityStatuses.indexOf(record.status);
-      return `<article class="record"><div class="record-head"><h2>${E(label)} 신청</h2><span class="status-badge">${E(record.status)}</span></div>
-        ${facts([['신청번호',record.number],['신청일시',record.date]])}
+      const submitted = receipts.read(record.link?.receiptNumber);
+      const status = submitted ? receipts.statusLabels[submitted.status] : record.status;
+      const statusIndex = identityStatuses.indexOf(status);
+      return `<article class="record"><div class="record-head"><h2>${E(label)} 신청</h2><span class="status-badge">${E(status)}</span></div>
+        ${facts([['신청번호',record.number],['신청일시',record.date], ...(submitted ? [['접수번호',record.link.receiptNumber]] : [])])}
         <ol class="status-steps" aria-label="처리 단계">${identityStatuses.map((status,i) => `<li${i === statusIndex ? ' aria-current="step"' : ''}>${E(status)}</li>`).join('')}</ol>
       </article>`;
     }).join('');
     return `${top('변경 신청 내역')}${currentAccountCard()}<main id="main" class="content with-actions">
       ${cards || '<div class="empty-state"><h2>변경 신청 내역이 없습니다</h2><p>선택한 계좌의 신청 내역을 확인했습니다.</p></div>'}
-      ${demoNote('처리 상태는 시연 데이터입니다. 디지털폼의 처리 결과와 연동되지 않습니다.')}
+      ${demoNote('같은 브라우저의 디지털폼에서 접수한 시연 상태를 표시합니다.')}
       </main>${sticky(staffContactLink(D.service('name-change')) + btn('확인하기','home'))}`;
   }
   function requestIdentityLink(service, form) {
@@ -952,12 +935,14 @@
         showError('사인코리아 정보제공에 동의해 주세요.', 'signConsent', form); return;
       }
     }
-    const existing = historyRecords('identity-change').some(record => record.change === kind && record.status === '서류 등록');
-    if (!existing) {
-      S.records.push({accountId:S.selectedAccount, family:'identity-change', change:kind,
-        number:`CH-${String(S.records.length+1).padStart(6,'0')}`, date:demoDateTime(), status:'서류 등록'});
+    let record = historyRecords('identity-change').find(entry => entry.change === kind && !receipts.read(entry.link?.receiptNumber));
+    if (!record) {
+      record = {accountId:S.selectedAccount, family:'identity-change', change:kind,
+        number:`CH-${String(S.records.length+1).padStart(6,'0')}`, date:demoDateTime(), status:'서류 등록'};
+      S.records.push(record);
     }
-    S.outcomes[service.id] = {linkIssued:true, change:kind, issuedAt:Date.now()};
+    if (!validDocumentLink(record.link)) record.link = issueDocumentLink({change:kind});
+    S.outcomes[service.id] = record.link;
     go(`service/${service.id}/link`);
   }
   function formBody(s){const d=S.drafts[s.id]||{};switch(s.kind||s.id){
@@ -1314,6 +1299,10 @@
         ${purposeQuestion('loan', '타인으로부터 신용등급의 상향, 대출 등의 목적으로 통장개설을 요청받은 사실이 있습니까?')}
       </div>
       ${check('confirmed', '본 확인서 내용을 충분히 이해하고 틀림없이 기재하였습니다.')}
+      <div class="purpose-recovery" id="purpose-recovery" hidden>
+        <p role="status">추가 확인이 필요한 계좌입니다. 상담원에게 해제 방법을 확인해 주세요.</p>
+        ${staffContactLink(current())}
+      </div>
       <div class="sheet-actions button-row">
         ${btn('취소하기','close-sheet','','secondary')}<button class="btn" type="submit" disabled>등록하기</button>
       </div>
@@ -1335,13 +1324,16 @@
   function requestWithdrawalIdentityLink() {
     const account = selectedAccount();
     if (!account || account.identityLinkSent || !canResolveWithdrawalIssue('identity')) return;
+    const request = issueDocumentLink();
+    S.outcomes['withdrawal-identity'] = request;
     account.identityLinkSent = true;
     render();
     showSheet('신분증 재촬영 URL 알림톡 발송이 완료되었습니다', `
       <p class="sheet-description">알림톡의 링크를 열어 신분증을 다시 촬영해 주세요. 직원이 접수 순서대로 신분증의 진위를 확인합니다.</p>
       <p class="sheet-description">직원의 진위 확인이 완료되면 제한이 해제됩니다. 처리가 완료되면 알림톡으로 알려드립니다.</p>
       <p class="sheet-description">예상 처리 시간은 <strong>영업일 기준 1일 이내</strong>입니다.</p>
-      ${btn('확인하기','close-sheet')}
+      ${documentFormLink(digitalFormURL('identity', request))}
+      ${btn('확인하기','close-sheet','','secondary')}
       ${demoNote('알림톡 발송 완료를 재현한 화면입니다.')}`, {focusTitle:true});
     S.returnFocus = document.getElementById('withdrawal-result-identity');
   }
@@ -1352,6 +1344,9 @@
     }
     const remaining = issues.filter(hasWithdrawalIssue).length;
     const identityLinkSent = selectedAccount()?.identityLinkSent;
+    const identityRequest = S.outcomes['withdrawal-identity'];
+    const identityFollowUp = identityRequest ? documentReceiptCard(identityRequest.receiptNumber) ||
+      documentFormLink(digitalFormURL('identity', identityRequest), '신분증 재촬영 링크 열기', 'secondary') : '';
     const cards = issues.map(id => {
       const issue = withdrawalIssues[id];
       const resolved = S.unlocked.has(id);
@@ -1369,7 +1364,7 @@
           <p>${E(issue.reason)}</p><h3><mark class="withdrawal-method-highlight">해제 방법</mark></h3>
           <p>${E(issue.method)}</p>${help}${action}</div>
         ${result ? `<div class="withdrawal-issue-overlay"><div class="withdrawal-issue-result" id="withdrawal-result-${E(id)}" role="status" tabindex="-1">${resolved ? icon('check') : ''}<strong>${E(result)}</strong></div></div>` : ''}
-      </article>`;
+      </article>${id === 'identity' ? identityFollowUp : ''}`;
     });
     return `<p class="lead">이 계좌에 남아 있는 출금정지 사유는 <strong class="withdrawal-count" aria-live="polite">${remaining}건</strong>입니다.</p>${cards.join('')}${demoNote('출금정지 사유와 처리 결과는 선택한 시연 계좌의 예시입니다. 실제 계좌 상태를 조회하지 않습니다.')}`;
   }
@@ -1457,8 +1452,13 @@
   }
   function applicationDocumentSheet(task) {
     const title = task === 'identity' ? '신분증 재촬영 URL' : '추가 서류 제출 URL';
-    showSheet(title, `<p class="sheet-description">시연용 링크에서 필요한 서류를 등록할 수 있습니다.</p>
-      <div class="sheet-actions"><a class="btn" href="${digitalFormURL(task === 'identity' ? 'identity' : 'supplement')}" target="_blank" rel="noopener">디지털폼 열기 (새 창)</a>
+    const {id,stage} = route();
+    const key = `document:${id}:${stage}`;
+    const prior = S.outcomes[key];
+    const request = validDocumentLink(prior) ? prior : (S.outcomes[key] = issueDocumentLink({from:id}));
+    const receipt = documentReceiptCard(request.receiptNumber);
+    showSheet(title, `${receipt || '<p class="sheet-description">시연용 링크에서 필요한 서류를 등록할 수 있습니다.</p>'}
+      <div class="sheet-actions">${documentFormLink(digitalFormURL(task, request), receipt ? '디지털폼에서 접수 내역 보기' : undefined)}
       ${btn('확인하기','close-sheet','','secondary')}</div>`);
   }
   function outboundHistory(service) {
@@ -1527,36 +1527,9 @@
     case 'dormant': case 'limit': case 'trading': return withdrawalDetail(s);
     case 'unpaid':return `<p class="lead">미수금과 입금 필요 금액을 확인합니다.</p><div class="lookup-cards">${unpaidCard(selectedAccount())}
       ${unpaidDetails(selectedAccount())}</div>${callout('실제 미수금·상환기한·반대매매 여부는 거래내역을 확인해 주세요.','warning')}`;
-    case 'sale-collateral-loan':return saleCollateralLoan(s);
     case 'otp':return otpHistory(route().stage);
     default:return '';
   }}
-  const cddResults = {
-    registration:{status:'등록 필요', description:'고객확인정보 등록 대상입니다. 영웅문S#에서 등록해 주세요.', appAction:'영웅문S#에서 등록하기'},
-    renewal:{status:'재수행 필요', description:'고객확인정보를 다시 확인해야 합니다. 영웅문S#에서 재수행해 주세요.', appAction:'영웅문S#에서 재수행하기'},
-    complete:{status:'수행 완료', description:'이미 고객확인정보 등록을 마쳤습니다. 추가 문의는 상담원에게 문의해 주세요.'}
-  };
-  function cddResult() {
-    const account = selectedAccount();
-    if (D.authStep('cdd', S.auth) || switchingAccount() || !account?.verified || typeof account.kycComplete !== 'boolean') return null;
-    if (account.kycRenewalRequired) return cddResults.renewal;
-    return account.kycComplete ? cddResults.complete : cddResults.registration;
-  }
-  function cddPage(service) {
-    const result = cddResult();
-    const actions = result?.appAction ? btn(result.appAction, 'channel',
-      `data-id="${E(service.id)}" data-channel="app" aria-haspopup="dialog" aria-controls="sheet"`, 'secondary') : '';
-    const badge = result ? `<span class="status-badge ${result.appAction ? 'warning' : 'success'}">${E(result.status)}</span>` : '';
-    return `${top(service.label)}${currentAccountCard()}<main id="main" class="content">
-      <section class="detail-card cdd-result" aria-labelledby="cdd-result-title">
-        <div class="card-top"><h2 id="cdd-result-title">고객확인정보 등록 상태</h2>${badge}</div>
-        <p class="lead">${E(result?.description ?? '고객확인정보 등록 상태를 확인할 수 없습니다.')}</p>
-        ${actions}
-      </section>
-      ${result ? `<div class="work-actions">${staffContactLink(service)}</div>` : ''}
-      ${demoNote('고객확인정보 등록 상태와 연결은 시연입니다.')}
-    </main>`;
-  }
   function workPage(s) {
     if (s.id === 'info') {
       return `${top(s.label)}<main id="main" class="content profile-page">
@@ -1566,23 +1539,12 @@
     }
     const footerAction = s.id === 'outbound' ? '' : s.id === 'withdrawal-status' ? staffContactLink(s) : s.channels.length ? otherMethodsLink(s) : '';
     return `${top(s.label)}${s.level === 3 ? currentAccountCard() : ''}
-      <main id="main" class="content${s.id === 'sale-collateral-loan' ? ' sale-loan' : ''}">${workBody(s)}
+      <main id="main" class="content">${workBody(s)}
         ${footerAction ? `<div class="work-actions">${footerAction}</div>` : ''}
       </main>${footerNote()}`;
   }
   function reviewPage(s){if(!S.review||S.review.id!==s.id)return workPage(s);return `${top(s.label)}${currentAccountCard()}<main id="main" class="content with-actions"><p class="lead">신청할 내용을 확인해 주세요.</p><div class="detail-card">${facts(S.review.items)}</div>${demoNote('시연 확인 버튼을 누르면 가상 접수 결과가 표시됩니다. 실제 신청이나 거래는 이루어지지 않습니다.')}<button class="text-button" data-action="edit-work">입력 내용 수정하기</button></main>${sticky(btn(actionLabels[s.kind||s.id]||'확인하기','confirm-work',`data-id="${s.id}"`))}`;}
   function resultPage(s){const r=S.outcomes[s.id];if(!r)return workPage(s);return `${top(s.label)}<main id="main" class="result"><div class="result-icon">${icon('check')}</div><h2>${E(r.title)}</h2>${r.description?`<p>${E(r.description)}</p>`:''}<div class="detail-card">${facts([...(r.number?[['접수번호',r.number]]:[]),...r.items])}</div>${r.history?btn('신청 내역 확인하기','service',`data-id="${r.history}"`):''}${btn('홈으로 이동하기','home','',r.history?'secondary':'')}</main>${footerNote()}`;}
-  function saleCollateralResult(service) {
-    const result = S.outcomes[service.id];
-    if (!result) return workPage(service);
-    const actions = staffContactLink(service, false, '추가 문의 · 상담원 연결하기') + btn('확인하기', 'home');
-    return `${top(service.label, {context:true})}<main id="main" class="result sale-loan">
-      <div class="result-icon">${icon('check')}</div>
-      <h1>대출 신청을 완료했습니다</h1>
-      <section class="detail-card"><h2>신청 내용</h2>${facts(result.items)}</section>
-      ${result.remaining ? callout(`신청 금액만큼 충당할 경우 미수금 ${formatWon(result.remaining)}이 남습니다. 남은 미수금을 반드시 확인해 주세요.`, 'warning') : ''}
-    </main>${sticky(actions)}`;
-  }
   function emptyPage(s){const labels={resume:'진행 중인 계좌 개설 신청이 없습니다',applications:'비대면 신청 내역이 없습니다',unpaid:'조회된 미수금이 없습니다',otp:'등록된 실물 OTP가 없습니다'};return `${top(s.label)}<main id="main" class="content"><div class="empty-state">${icon('empty')}<h2>${labels[s.id]||'조회된 내역이 없습니다'}</h2><p>다른 업무를 선택하거나 다시 조회해 주세요.</p></div>${btn('다시 조회하기','refresh-result')}${support(s)}</main>${footerNote()}`;}
   function endedPage() {
     const chatbot = chatbots[S.endReason?.split(':')[1]];
@@ -1601,12 +1563,22 @@
     trading: {ready:'서류 제출 대상', missing:'등록 신청 전', ineligible:'거래 불가'}
   };
   const qualificationTasks = ['tax-savings','early-career-elb'];
-  function digitalFormURL(task, {change, issuedAt = Date.now()} = {}) {
+  const receipts = window.DemoDocumentReceipts;
+  function issueDocumentLink({change, from} = {}) {
+    const issuedAt = Date.now();
+    return {linkIssued:true, change, from, issuedAt, receiptNumber:receipts.create(issuedAt)};
+  }
+  function validDocumentLink(link) {
+    return Boolean(link && link.issuedAt + demoDocumentLinkLifetime > Date.now());
+  }
+  function digitalFormURL(task, {change, from, receiptNumber, issuedAt = Date.now()} = {}) {
     const params = [];
     if (task) params.push('task=' + encodeURIComponent(task));
     if (task === 'rename' && window.getIdentityChangeTask(change)) params.push('change=' + encodeURIComponent(change));
     if (qualificationTasks.includes(task)) params.push('eligibility=demo-approved');
     params.push('expires=' + (issuedAt + demoDocumentLinkLifetime));
+    if (receiptNumber) params.push('receipt=' + encodeURIComponent(receiptNumber));
+    if (from) params.push('from=' + encodeURIComponent(from));
     if (S.large) params.push('large=1');
     return 'digital-form.html' + (params.length ? '?' + params.join('&') : '');
   }
@@ -1748,12 +1720,23 @@
       text:etp ? '교육 이수 면제에 필요한 타사 거래 확인서를 준비해 주세요.' : '금융자격증, 금융투자업 종사 경력증명서 또는 타사 거래 확인서 중 해당하는 서류를 준비해 주세요.',
       canRequest:true};
   }
-  function documentLinkResult(s, url) {
-    const link = `<a class="btn" href="${E(url)}" target="_blank" rel="noopener" aria-label="디지털폼 열기 (새 창)">디지털폼 열기</a>`;
+  function documentFormLink(url, label = '디지털폼 열기', style = '') {
+    return `<a class="btn${style ? ' ' + style : ''}" href="${E(url)}" target="_blank" rel="noopener" aria-label="${E(label)} (새 창)">${E(label)}</a>`;
+  }
+  function documentReceiptCard(number) {
+    const receipt = receipts.read(number);
+    return receipt ? `<section class="detail-card document-receipt"><h2>서류 접수 내역</h2>${facts([
+      ['접수번호',number], ['처리 상태',receipts.statusLabels[receipt.status]]
+    ])}</section>` : '';
+  }
+  function documentLinkResult(s, url, number) {
+    const receipt = documentReceiptCard(number);
+    const link = documentFormLink(url, receipt ? '디지털폼에서 접수 내역 보기' : undefined);
     const done = s.id === 'name-change' ? btn('확인하기','back','','secondary') :
       btn('확인하기','service',`data-id="${s.id}"`,'secondary');
     return `${top(s.formTask === 'isa' ? isaDocumentTitle : s.label)}<main id="main" class="result document-link-result"><div class="result-icon">${icon('chat')}</div>
-      <h1>서류제출 URL이 준비되었습니다</h1><p>알림톡의 디지털폼을 열어 서류를 등록해 주세요.</p>
+      ${receipt ? '<h1>제출한 서류를 접수했습니다</h1>' + receipt :
+        '<h1>서류제출 URL이 준비되었습니다</h1><p>알림톡의 디지털폼을 열어 서류를 등록해 주세요.</p>'}
       ${demoNote('알림톡 수신을 재현한 화면입니다. 링크는 별도 디지털폼 목업을 엽니다.')}</main>
       ${sticky(link + done)}`;
   }
@@ -1780,32 +1763,29 @@
       return `${top()}${currentAccountCard()}<main id="main" class="content"><h1>파생상품 서류 제출</h1><p class="lead">거래 확인서를 제출할 시장을 선택해 주세요.</p><div class="page-list">${kinds}</div></main>`;
     }
     const result = documentLookup(s, currentDocumentScenario(s));
-    if (stage === 'link' && result.canRequest && S.outcomes[s.id]?.linkIssued) {
-      return documentLinkResult(s, digitalFormURL(s.formTask, {issuedAt:S.outcomes[s.id].issuedAt}));
+    const link = S.outcomes[s.id];
+    const receipt = result.canRequest && documentReceiptCard(link?.receiptNumber);
+    if (result.canRequest && link?.linkIssued && stage === 'link') {
+      return documentLinkResult(s, digitalFormURL(s.formTask, link), link.receiptNumber);
     }
     if (result.qualificationFailure) return `${top(s.label)}<main id="main" class="content with-actions">
       <div class="empty-state">${icon('info')}<h2>${E(result.title)}</h2><p>${E(result.text)}</p></div>
-      ${demoNote('휴대폰 인증과 신청 자격 확인은 시연입니다.')}</main>${sticky(btn('확인하기','home'))}`;
+      ${demoNote('휴대폰 인증과 신청 자격 확인은 시연입니다.')}</main>${sticky(staffContactLink(s) + btn('확인하기','home'))}`;
     const isa = s.formTask === 'isa';
-    const request = btn('서류제출 URL 받기','request-document-link',`data-id="${s.id}"`,isa ? 'secondary' : '');
-    if (isa) return isaDocumentPage(s, result, request);
+    const request = receipt ? documentFormLink(digitalFormURL(s.formTask, link), '디지털폼에서 접수 내역 보기', isa ? 'secondary' : '') :
+      btn('서류제출 URL 받기','request-document-link',`data-id="${s.id}"`,isa ? 'secondary' : '');
+    if (isa) return isaDocumentPage(s, result, receipt ? receipt + request : request);
     const actions = result.canRequest ? request : result.app ? btn('영웅문S#에서 신청하기','channel',`data-id="${s.id}" data-channel="app"`) :
       result.help ? btn('상담원 연결하기','channel',`data-id="${s.id}" data-channel="staff"`) : btn('확인하기','home');
     return `${top()}${currentAccountCard()}<main id="main" class="content with-actions"><h1>${E(result.title)}</h1>
       ${result.text ? `<p class="lead">${E(result.text)}</p>` : ''}${result.items ? `<div class="detail-card">${facts(result.items)}</div>` : ''}
-      ${result.canRequest ? `<p class="hint">알림톡으로 받은 URL에서 서류를 제출합니다.</p>${otherMethodsLink(s,true)}` : ''}
+      ${result.canRequest ? `${receipt || '<p class="hint">알림톡으로 받은 URL에서 서류를 제출합니다.</p>'}${otherMethodsLink(s,true)}` : ''}
       </main>${sticky(actions)}`;
   }
   function canUseChannel(s, channel) {
     if (s?.id === 'otp' && channel === 'app') {
       return current()?.id === s.id && !D.authStep(s.id, S.auth) &&
         ['registration-guide','loss-guide'].includes(route().stage);
-    }
-    if (s?.id === 'cdd') {
-      const {page, id} = route();
-      if (page !== 'service' || id !== s.id) return false;
-      const result = cddResult();
-      return Boolean(result && (channel === 'staff' || (channel === 'app' && result.appAction)));
     }
     if (s?.id === 'name-change' && channel === 'app') {
       const account = selectedAccount();
@@ -1838,8 +1818,8 @@
       const expired = r.page === 'expired-link';
       app.innerHTML = `${top('서비스 이용 안내')}<main id="main" class="content with-actions">
         <div class="empty-state">${icon('warning')}<h2>${expired ? '유효기간이 지난 링크입니다' : '디지털 ARS를 이용할 수 없습니다'}</h2>
-          <p>${expired ? '서류 제출 링크를 다시 받아 주세요.' : '잠시 후 다시 이용해 주세요.'}</p></div>
-        </main>${sticky(btn('확인하기','home'))}`;
+          <p>${expired ? '서류를 제출할 업무에서 링크를 다시 받아 주세요.' : '다시 시도하거나 상담원에게 다른 이용 방법을 문의해 주세요.'}</p></div>
+        </main>${sticky(btn(expired ? '서류 제출 메뉴 보기' : '다시 시도하기',expired ? 'menu' : 'home') + btn('상담원 연결하기','consultation','','secondary'))}`;
     }
     else if (r.page === 'menu') app.innerHTML = allMenu();
     else if (r.page === 'search') app.innerHTML = searchPage();
@@ -1863,10 +1843,8 @@
       }
       else if (s.kind === 'documents') app.innerHTML = documentHandoffPage(s, r.stage);
       else if (s.id === 'name-change') app.innerHTML = identityChangePage(s, r.stage);
-      else if (s.id === 'cdd') app.innerHTML = cddPage(s);
       else if (r.stage === 'confirm') app.innerHTML = reviewPage(s);
       else if (s.kind === 'certificate' && r.stage === 'result') app.innerHTML = certificateResult(s);
-      else if (s.id === 'sale-collateral-loan' && r.stage === 'result') app.innerHTML = saleCollateralResult(s);
       else if (r.stage === 'result') app.innerHTML = resultPage(s);
       else if (r.stage === 'empty' && !['certificate-history','resume','otp'].includes(s.id)) app.innerHTML = emptyPage(s);
       else app.innerHTML = workPage(s);
@@ -1974,7 +1952,7 @@
   }
   function channels(id, allowApplication = false){
     const service = D.service(id);
-    if (!service?.channels.length || id === 'cdd') return;
+    if (!service?.channels.length) return;
     S.modalContext = id;
     const labels = {app:'영웅문S# 바로가기', staff:'상담원 연결하기', ivr:'음성 ARS 연결하기', opening:'계좌 개설 앱 바로가기'};
     const choices = service.channels.map(channel => {
@@ -2031,13 +2009,17 @@
     const notice = isApp
       ? `${passwordHandoff ? '앱' : name}으로 이동하면 디지털 ARS가 종료됩니다. 인증·입력 정보는 자동으로 전달되지 않습니다.`
       : c === 'staff' ? '담당 상담원에게 연결합니다.' : '음성 ARS에 연결하면 디지털 ARS가 종료됩니다.';
-    const staffTopic = id === 'name-change' ? '기타서류' : id === 'cdd' ? '고객확인정보(CDD/EDD)' : service.label;
+    const staffTopic = id === 'name-change' ? '기타서류' : service.label;
     const ready = id === 'certificate-guide' && c === 'app'
       ? `<div class="detail-card"><h3 class="section-heading">이동 전 확인</h3><p class="hint">발급은 영웅문S#에서 진행합니다.</p>${check('ready','아이디·계좌번호와 필요한 정보를 확인했습니다.')}</div>` : '';
+    const nextStep = detail || (passwordHandoff ? `${name}에서 ${title}을 진행해 주세요.` :
+      id === 'limit' ? '영웅문S#에서 이체 한도 제한의 해제 방법과 필요 서류를 확인해 주세요.' :
+      id === 'certificate-guide' ? '' : `${name}에서 ${service.label} 업무를 진행해 주세요.`);
     showSheet(title || `${name} ${isApp ? '이동' : '연결'} 안내`, `
-      ${detail ? `<p class="channel-guidance">${E(detail)}</p>` : ''}
+      ${(isApp ? nextStep : detail) ? `<p class="channel-guidance">${E(isApp ? nextStep : detail)}</p>` : ''}
       <p class="sheet-description">${E(notice)}</p>${c === 'staff' ? staffSummary(staffTopic) : ready}
-      <div class="sheet-actions button-row">${btn('취소하기','close-sheet','','secondary')}${btn(isApp ? `${name}으로 이동하기` : `${name} 연결하기`, 'execute-channel', `data-id="${E(id)}" data-channel="${c}"`)}</div>`);
+      <div class="sheet-actions button-row">${btn('취소하기','close-sheet','','secondary')}${btn(isApp ? `${name}으로 이동하기` : `${name} 연결하기`, 'execute-channel', `data-id="${E(id)}" data-channel="${c}"`)}</div>
+      ${isApp ? `<p class="hint">앱을 이용하기 어려우면 상담원에게 문의해 주세요.</p>${service.channels.includes('staff') ? staffContactLink(service) : btn('상담원 연결하기','consultation','','secondary')}` : ''}`);
   }
   function phoneData(form) {
     const identity = Object.fromEntries(new FormData(form));
@@ -2198,6 +2180,10 @@
   function updateCodeButtons(form) {
     form.querySelector('[type=submit]').disabled = !!codeError() || !/^\d{6}$/.test(form.elements.code.value);
     form.querySelector('[data-action="request-code"]').disabled = S.sms.attempts >= 3;
+    const help = document.getElementById('phone-lock-help');
+    if (help) help.hidden = S.sms.attempts < 3;
+    const deliveryHelp = document.getElementById('sms-delivery-help');
+    if (deliveryHelp) deliveryHelp.hidden = S.sms.attempts >= 3;
   }
   function markCodePosition(input) {
     const slots = input.previousElementSibling.children;
@@ -2296,7 +2282,8 @@
       S.modalContext = 'phone-mismatch';
       showSheet('입력한 정보를 확인해 주세요', `
         <p class="sheet-description">입력한 정보가 통신사 가입 정보와 일치하지 않습니다.</p>
-        <div class="sheet-actions button-row">${btn('종료하기','end-mismatched-auth','','secondary')}${btn('다시 입력하기','retry-mismatched-auth')}</div>`);
+        <div class="sheet-actions button-row">${btn('종료하기','end-mismatched-auth','','secondary')}${btn('다시 입력하기','retry-mismatched-auth')}</div>
+        ${staffContactLink(current())}`);
       return false;
     }
     S.sms.issued = Date.now();
@@ -2433,6 +2420,10 @@
         form.elements.password.readOnly = true;
         const guide = document.getElementById('account-instruction');
         if (guide) guide.textContent = '선택한 계좌의 인증 결과를 확인해 주세요.';
+        const reset = form.querySelector('[data-password="account"]');
+        if (reset) reset.firstChild.textContent = '계좌 비밀번호 재설정하기';
+        const help = document.getElementById('account-lock-help');
+        if (help) help.hidden = false;
         V.refresh?.();
       }
       showError(locked ? accountLockMessage : `계좌 비밀번호가 일치하지 않습니다. 다시 입력해 주세요. (${S.accountAttempts}/3)`, 'password', form);
@@ -2543,7 +2534,7 @@
       if (sheet.open && S.modalContext === `staff:${id}`) endSession('staff');
       return;
     }
-    if (['password-change','cdd'].includes(id) && (!sheet.open || S.modalContext !== id)) return;
+    if (id === 'password-change' && (!sheet.open || S.modalContext !== id)) return;
     if (id === 'certificate-guide' && c === 'app' && !sheet.querySelector('[name=ready]')?.checked) {
       showError('이동 전에 필요한 정보 확인에 체크해 주세요.', 'ready', sheet);
       return;
@@ -2552,43 +2543,11 @@
     endSession(c);
   }
   function safeHome(){const f=document.getElementById('work-form');if(f)captureDraft(f);go('home');}
-  function submitSaleCollateralLoan(service, form) {
-    const account = selectedAccount();
-    if (!account?.verified || S.outcomes[service.id]) return;
-    clearError(form);
-    const value = form.elements.amount.value.trim();
-    const amount = Number(value.replace(/,/g, ''));
-    const maximum = maximumSaleCollateralAmount(account);
-    if (maximum === 0) return;
-    if (!D.validAmount(value, maximum) || amount % loanAmountUnit !== 0) {
-      showError(`1만 원 단위로 최대 ${formatWon(maximum)}까지 입력해 주세요.`, 'amount', form);
-      return;
-    }
-    const rate = amount <= saleLoanRates.threshold ? saleLoanRates.atOrBelow : saleLoanRates.above;
-    const interest = Math.round(amount * rate * demoLoanRepaymentDays / 365);
-    const repaymentDate = new Date(Date.now() + demoLoanRepaymentDays * 24 * 60 * 60 * 1000).toLocaleDateString('ko-KR', {
-      timeZone:'Asia/Seoul', year:'numeric', month:'2-digit', day:'2-digit'
-    });
-    const balanceBefore = (account.depositAmount ?? 0) - account.unpaidAmount;
-    const balanceAfter = balanceBefore + amount;
-    S.outcomes[service.id] = {
-      items: [
-        ['계좌', accountLabel(account)], ['대출 신청 금액', formatWon(amount)],
-        ['금리', formatAnnualRate(rate)], ['상환 예정일', repaymentDate], ['예상 이자', formatWon(interest)],
-        [balanceBefore < 0 ? '대출 전 미수금' : '대출 전 예수금', formatWon(Math.abs(balanceBefore))],
-        [balanceAfter < 0 ? '대출 후 미수금' : '대출 후 예수금', formatWon(Math.abs(balanceAfter))]
-      ],
-      remaining: Math.max(0, -balanceAfter)
-    };
-    delete S.drafts[service.id];
-    go(`service/${service.id}/result`);
-  }
   function submitWork(form) {
     const service = current();
     if (!service || form.dataset.id !== service.id || route().stage === 'result') return;
     if (D.authStep(service.id,S.auth)) { render(); return; }
     if (service.id === 'name-change') { requestIdentityLink(service,form); return; }
-    if (service.id === 'sale-collateral-loan') { submitSaleCollateralLoan(service, form); return; }
     if (!actionLabels[service.kind || service.id]) return;
     const items = validateWork(service, form);
     if (!items) return;
@@ -2638,12 +2597,9 @@
       }
       break;
     case 'begin-auth':if(!D.service(id)||D.service(id).level===1)return;S.authStartedFor=id;render();V.scrollTo(0,0);break;
-    case 'view-loan-result':
-      if (s?.id === 'sale-collateral-loan' && id === s.id && !D.authStep(id, S.auth) && S.outcomes[id]) go(`service/${id}/result`);
-      break;
     case 'request-document-link': {
       if (!s?.formTask || s.id !== id || D.authStep(id, S.auth) || !documentLookup(s, currentDocumentScenario(s)).canRequest) return;
-      S.outcomes[id] = {linkIssued:true, issuedAt:Date.now()};
+      if (!validDocumentLink(S.outcomes[id])) S.outcomes[id] = issueDocumentLink();
       go('service/' + id + '/link');
       break;
     }
@@ -2694,7 +2650,7 @@
       }
       if (isIdResetStep(r)) { returnToPasswordHub(); return; }
       if (switchingAccount()) { leaveAccountPicker(true); return; }
-      if (r.page === 'consultation') { go('menu'); return; }
+      if (r.page === 'consultation') { go(history.state?.consultationOrigin || 'menu'); return; }
       if (r.page === 'service' && D.authStep(r.id, S.auth) && S.authStartedFor === r.id) {
         S.authStartedFor = null; S.selectedAccount = ''; render(); V.scrollTo(0,0); return;
       }
@@ -2724,13 +2680,21 @@
         return;
       }
       if (r.stage === 'confirm' || r.stage === 'link') go(`service/${r.id}`);
+      else if (r.page === 'service' && Number.isFinite(history.state?.searchScroll)) {
+        go('search', {searchReturn:{id:r.id, scroll:history.state.searchScroll}});
+      }
       else go('home');
       break;
     }
     case 'expand':S.expanded=S.expanded===id?null:id;{const y=V.scrollY;render();V.scrollTo(0,y);app.querySelector(`[data-action=expand][data-id="${id}"]`)?.focus({preventScroll:true});}break;
     case 'large':S.large=!S.large;document.documentElement.classList.toggle('large-type',S.large);try{localStorage.setItem('fresh-ars-20261112-large',String(S.large));}catch(_){}b.setAttribute('aria-checked',String(S.large));break;
     case 'traffic':go('traffic');break;
-    case 'consultation':go('consultation');break;
+    case 'consultation': {
+      const page = route().page;
+      const origin = ['menu','traffic','search','unavailable','expired-link'].includes(page) ? page : null;
+      go('consultation', {consultationOrigin:origin});
+      break;
+    }
     case 'consultation-area':chooseConsultationArea(id);break;
     case 'consultation-topic':chooseConsultationTopic(id);break;
     case 'consultation-back':backConsultation();break;
@@ -2750,6 +2714,7 @@
       V.scrollTo(0, 0);
       document.getElementById('search-query')?.focus({preventScroll:true});
       break;
+    case 'sms-help':showSmsHelp();break;
     case 'chatbot':
       if (route().page === 'search' && Object.hasOwn(chatbots, id)) {
         S.modalContext = `chatbot:${id}`;
@@ -2956,6 +2921,8 @@
     }
     if (el.form?.id === 'withdrawal-purpose-form') {
       el.form.querySelector('[type=submit]').disabled = !canRegisterPurpose(el.form, S.modalContext?.purposeIssue);
+      const recovery = document.getElementById('purpose-recovery');
+      if (recovery) recovery.hidden = !['rental','loan'].some(name => el.form.elements[name].value === '예');
       return;
     }
     if (el.form?.id === 'account-form' && el.name === 'account') {
@@ -3022,9 +2989,28 @@
   let dragStart=null;sheet.addEventListener('pointerdown',e=>{if(e.target.classList.contains('sheet-handle'))dragStart=e.clientY;});sheet.addEventListener('pointerup',e=>{if(dragStart!==null&&e.clientY-dragStart>60)dismissSheet();dragStart=null;});
   window.addEventListener('hashchange',()=>{
     if (!S.auth.account) S.selectedAccount = '';
-    render();V.scrollTo(0,0);requestAnimationFrame(focusServiceTopic);
+    render();
+    const searchReturn = route().page === 'search' && history.state?.searchReturn;
+    V.scrollTo(0,searchReturn ? searchReturn.scroll : 0);
+    if (searchReturn) {
+      const result = app.querySelector(`#search-results [data-action="service"][data-id="${CSS.escape(searchReturn.id)}"]`);
+      (result || document.getElementById('search-query'))?.focus({preventScroll:true});
+    }
+    requestAnimationFrame(focusServiceTopic);
   });
   window.addEventListener('pagehide',()=>{stopNoticeTimer();eraseSession();closeSheet();sheet.innerHTML='';app.innerHTML='';});
+  window.addEventListener('storage',event=>{
+    const {id,stage} = route();
+    const outcome = S.outcomes[id === 'withdrawal-status' ? 'withdrawal-identity' : id];
+    const linkedReceipt = outcome?.receiptNumber ? receipts.prefix + outcome.receiptNumber : null;
+    const isIdentityHistory = id === 'name-change' && stage === 'history' &&
+      historyRecords('identity-change').some(record=>event.key === receipts.prefix + record.link?.receiptNumber);
+    if (event.key && !sheet.open && !D.authStep(id,S.auth) && (event.key === linkedReceipt || isIdentityHistory)) {
+      const scroll = V.scrollY;
+      render();
+      V.scrollTo(0,scroll);
+    }
+  });
   document.addEventListener('ars-launch-complete',scheduleNotice);
   document.addEventListener('visibilitychange',scheduleNotice);
   noticeMotion?.addEventListener('change',scheduleNotice);
